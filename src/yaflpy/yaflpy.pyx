@@ -206,6 +206,7 @@ cdef extern from "yafl.c":
         yaflKalmanUpdateCBP rcb #
 
         yaflFloat * x    #
+        yaflFloat * xp   #
         yaflFloat * y    #
 
         yaflFloat * Up   #
@@ -234,6 +235,8 @@ cdef extern from "yafl.c":
         yaflKalmanFuncP jh #
 
         yaflFloat * H      #
+        yaflFloat * Sh     #
+        yaflFloat * Sd     #
         yaflFloat * W      #
         yaflFloat * D      #
 
@@ -2279,6 +2282,7 @@ cdef class yaflKalmanBase:
 
     # Kalman filter memory views
     cdef yaflFloat [::1]    v_x
+    cdef yaflFloat [::1]    v_xp
     cdef yaflFloat [::1]    v_y
     cdef yaflFloat [::1]    v_z
 
@@ -2293,6 +2297,7 @@ cdef class yaflKalmanBase:
 
     # Kalman filter numpy arrays
     cdef np.ndarray  _x
+    cdef np.ndarray  _xp
     cdef np.ndarray  _y
     cdef np.ndarray  _z
 
@@ -2376,6 +2381,10 @@ cdef class yaflKalmanBase:
         self.v_x = self._x
         self.c_self.base.base.x = &self.v_x[0]
 
+        self._xp = np.zeros((dim_x,), dtype=NP_DTYPE)
+        self.v_xp = self._xp
+        self.c_self.base.base.xp = &self.v_xp[0]
+
         self._y  = np.zeros((dim_z,), dtype=NP_DTYPE)
         self.v_y = self._y
         self.c_self.base.base.y = &self.v_y[0]
@@ -2417,6 +2426,14 @@ cdef class yaflKalmanBase:
     @x.setter
     def x(self, value):
         self._x[:] = value
+    #--------------------------------------------------------------------------
+    @property
+    def xp(self):
+        return self._xp
+
+    @xp.setter
+    def xp(self, value):
+        raise AttributeError('yaflKalmanBase does not support this!')
     #--------------------------------------------------------------------------
     @property
     def y(self):
@@ -2746,11 +2763,15 @@ cdef class yaflExtendedBase(yaflKalmanBase):
     """
     # Kalman filter memory views
     cdef yaflFloat [:, ::1] v_H
+    cdef yaflFloat [:, ::1] v_Sh
+    cdef yaflFloat [::1]    v_Sd
     cdef yaflFloat [::1]    v_W
     cdef yaflFloat [::1]    v_D
 
     # Kalman filter numpy arrays
     cdef np.ndarray _H
+    cdef np.ndarray _Sh
+    cdef np.ndarray _Sd
     cdef np.ndarray _W
     cdef np.ndarray _D
 
@@ -2782,6 +2803,14 @@ cdef class yaflExtendedBase(yaflKalmanBase):
         self._H  = np.zeros((dim_z, dim_x), dtype=NP_DTYPE)
         self.v_H = self._H
         self.c_self.base.ekf.H = &self.v_H[0, 0]
+
+        self._Sh  = np.zeros((dim_z, dim_x), dtype=NP_DTYPE)
+        self.v_Sh = self._Sh
+        self.c_self.base.ekf.Sh = &self.v_Sh[0, 0]
+
+        self._Sd  = np.ones((dim_x,), dtype=NP_DTYPE)
+        self.v_Sd = self._Sd
+        self.c_self.base.ekf.Sd = &self.v_Sd[0]
 
         # We may need some memory for P and R updates
         n = max(2 * dim_x * dim_x, (dim_x + dim_z) * dim_z)

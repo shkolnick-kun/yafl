@@ -27,6 +27,7 @@
 #define _rcb (self->rcb)
 
 #define _x   (self->x)
+#define _xp  (self->xp)
 #define _y   (self->y)
 
 #define _up  (self->Up)
@@ -40,6 +41,8 @@
 
 #define _l   (self->l)
 
+#define _rff (self->rff)
+
 #define _nx  (self->Nx)
 #define _nz  (self->Nz)
 
@@ -50,6 +53,10 @@
 #define _jhx (((yaflEKFBaseSt *)self)->jh)
 
 #define _hy  (((yaflEKFBaseSt *)self)->H)
+
+#define _sh  (((yaflEKFBaseSt *)self)->Sh)
+#define _sd  (((yaflEKFBaseSt *)self)->Sd)
+
 #define _w   (((yaflEKFBaseSt *)self)->W)
 #define _d   (((yaflEKFBaseSt *)self)->D)
 
@@ -162,6 +169,7 @@ static inline yaflStatusEn \
 }
 
 /*---------------------------------------------------------------------------*/
+/*TODO: add yaflFloat * dst argument! */
 static yaflStatusEn _yafl_ekf_compute_error(yaflKalmanBaseSt * self, yaflFloat * z)
 {
     yaflStatusEn status = YAFL_ST_OK;
@@ -201,11 +209,13 @@ yaflStatusEn yafl_ekf_base_update(yaflKalmanBaseSt * self, yaflFloat * z, yaflKa
     yaflStatusEn status = YAFL_ST_OK;
     yaflInt j;
 
-    YAFL_CHECK(self,   YAFL_ST_INV_ARG_1);
+    YAFL_CHECK(self,    YAFL_ST_INV_ARG_1);
     YAFL_CHECK(_hx,     YAFL_ST_INV_ARG_1);
     YAFL_CHECK(_x,      YAFL_ST_INV_ARG_1);
+    YAFL_CHECK(_xp,     YAFL_ST_INV_ARG_1);
     YAFL_CHECK(_y,      YAFL_ST_INV_ARG_1);
     YAFL_CHECK(_ur,     YAFL_ST_INV_ARG_1);
+    YAFL_CHECK(_dr,     YAFL_ST_INV_ARG_1);
 
     YAFL_CHECK(_nx > 0, YAFL_ST_INV_ARG_1);
     YAFL_CHECK(_nz > 0, YAFL_ST_INV_ARG_1);
@@ -219,51 +229,38 @@ yaflStatusEn yafl_ekf_base_update(yaflKalmanBaseSt * self, yaflFloat * z, yaflKa
     YAFL_CHECK(z,      YAFL_ST_INV_ARG_2);
     YAFL_CHECK(scalar_update, YAFL_ST_INV_ARG_3);
 
-    /*
-    _y contains residual which we will need for possible R update.
-    Will compute innovation later.
-    */
-    YAFL_TRY(status, _jhx(self, _hy, _x)); /* self.H = jh(x,...) */
-
-    /*Update R if needed!*/
-    if (self->rff > 0.0)
-    {
-        yaflStatusEn status_r = status; /*For quiet regularization*/
-        /*Check input data*/
-        YAFL_CHECK(_up, YAFL_ST_INV_ARG_1);
-        YAFL_CHECK(_dp, YAFL_ST_INV_ARG_1);
-        YAFL_CHECK(_dr, YAFL_ST_INV_ARG_1);
-        /*Start R update*/
-        YAFL_TRY(status_r, yafl_math_bset_mu(_nx + _nz, _w, _nz, _nx, _hy, _up));
-        /*Now W = (HUp|***) */
-        YAFL_TRY(status_r, \
-                 _yafl_r_update(_nx, _nz, self->rff, _dp, _ur, _dr, _w, _d, _y));
-        /*Updated R*/
-    }
-    /*R update call back*/
-    if (_rcb)
-    {
-        _rcb(self);
-    }
-    /*Now _y can be used for innovation!*/
-
     /*Compute innovation*/
     YAFL_TRY(status, _yafl_ekf_compute_error(self, z));
 
-    /* Decorrelate measurement noise */
-    YAFL_TRY(status, yafl_math_ruv(_nz,      _y,  _ur));
-    YAFL_TRY(status, yafl_math_rum(_nz, _nx, _hy, _ur));
+    /*Compute measurement Jacobian*/
+    YAFL_TRY(status, _jhx(self, _hy, _x)); /* self.H = jh(x,...) */
 
     /*Start Q update if needed!*/
-    if (_qff > 0.0)
+    if ((_qff > 0.0) && (_qff < 1.0))
     {
-        yaflStatusEn status_q = status; /*For quiet regularization*/
-        YAFL_CHECK(_dq, YAFL_ST_INV_ARG_1);
-        YAFL_TRY(status_q, yafl_math_set_vxn(_nx, _dq, _dq, 1.0 - _qff));
+        /*Remember prior x*/
+        memcpy((void *)_xp, (void *)_x, _nx * sizeof(yaflFloat));
+    }
+
+    /*Start R update if needed!*/
+    if ((_rff > 0.0) && (_rff < 1.0))
+    {
+        /*Check input data*/
+        YAFL_CHECK(_up, YAFL_ST_INV_ARG_1);
+        YAFL_CHECK(_dp, YAFL_ST_INV_ARG_1);
+
+        /* Sh = HUp */
+        YAFL_TRY(status, yafl_math_set_mu(_nz, _nx, _sh, _hy, _up));
+        /* Sd = Dp */
+        memcpy((void *)_sd, (void *)_dp, _nx * sizeof(yaflFloat));
     }
 
     /*Start log likelihood computation*/
     *self->l = _nz * YAFL_L2PI;
+
+    /* Decorrelate measurement noise */
+    YAFL_TRY(status, yafl_math_ruv(_nz,      _y,  _ur));
+    YAFL_TRY(status, yafl_math_rum(_nz, _nx, _hy, _ur));
 
     /* Do scalar updates */
     for (j = 0; j < _nz; j++)
@@ -274,11 +271,48 @@ yaflStatusEn yafl_ekf_base_update(yaflKalmanBaseSt * self, yaflFloat * z, yaflKa
     /*Finalize log likelihood value*/
     *self->l *= -0.5;
 
-    if (self->rff > 0.0)
+    /*Update Q if needed*/
+    if ((_qff > 0.0) && (_qff < 1.0))
     {
-        /*Compute residual if needed*/
-        YAFL_TRY(status, _yafl_ekf_compute_error(self, z));
+        yaflStatusEn status_q = status; /* For quiet regularization */
+        YAFL_CHECK(_uq, YAFL_ST_INV_ARG_1);
+        YAFL_CHECK(_dq, YAFL_ST_INV_ARG_1);
+
+        for (j = 0; j < _nx; j++)
+        {
+            /* W = K.dot(y)*/
+            _w[j] = _x[j] - _xp[j];
+        }
+
+        /*Q *= (1 - qff)*/
+        YAFL_TRY(status_q, yafl_math_set_vxn(_nx, _dq, _dq, 1.0 - _qff));
+
+        /*Q += qff * W.dot(W.T) */
+        YAFL_TRY(status_q, yafl_math_udu_up(_nx, _uq, _dq, _qff, _w));
     }
+
+    /*Update R if needed!*/
+    if ((_rff > 0.0) && (_rff < 1.0))
+    {
+        yaflStatusEn status_r = status; /* For quiet regularization */
+
+        /*Compute residual*/
+        YAFL_TRY(status_r, _yafl_ekf_compute_error(self, z));
+
+        YAFL_TRY(status_r, yafl_math_bset_m(_nx + _nz, _w, _nz, _nx, _sh));
+        /*Now W = (HUp|***) */
+
+        YAFL_TRY(status_r, \
+                 _yafl_r_update(_nx, _nz, self->rff, _sd, _ur, _dr, _w, _d, _y));
+        /*Updated R*/
+    }
+
+    /*R update call back*/
+    if (_rcb)
+    {
+        YAFL_TRY(status, _rcb(self));
+    }
+
     return status;
 }
 /*=============================================================================
@@ -360,19 +394,6 @@ static inline yaflStatusEn \
 }
 
 /*---------------------------------------------------------------------------*/
-#define YAFL_Q_SCALAR_UPDATE(qff, knu)                                 \
-do {                                                                   \
-    if (qff > 0.0)                                                     \
-    {                                                                  \
-        yaflStatusEn status_q = status;                                \
-        YAFL_CHECK(qff <= 1.0, YAFL_ST_INV_ARG_1);                     \
-        YAFL_CHECK(_uq, YAFL_ST_INV_ARG_1);                            \
-        YAFL_CHECK(_dq, YAFL_ST_INV_ARG_1);                            \
-        YAFL_TRY(status_q, yafl_math_udu_up(_nx, _uq, _dq, qff, knu)); \
-    }                                                                  \
-} while (0)
-
-/*---------------------------------------------------------------------------*/
 #define YAFL_SCALAR_UPDATE_ARGS_CHECKS()          \
 do {                                              \
     YAFL_CHECK(self,         YAFL_ST_INV_ARG_1);  \
@@ -411,9 +432,7 @@ yaflStatusEn yafl_ekf_bierman_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
     YAFL_TRY(status, \
              _bierman_update_body(_nx, _x, _up, _dp, f, v, _dr[i], _y[i], \
                                   1.0, 1.0, _l));
-    /*Update Q if needed!*/
-    YAFL_Q_SCALAR_UPDATE(_qff, v);
-#   undef v /*Don't nee v any more*/
+#   undef v /*Don't need v any more*/
 #   undef f
 
     return status;
@@ -478,8 +497,8 @@ static inline yaflStatusEn \
         k[j] *= nu;
         x[j] += k[j];
     }
-#   undef j  /*Don't nee j any more*/
-#   undef D  /*Don't nee D any more*/
+#   undef j  /*Don't need j any more*/
+#   undef D  /*Don't need D any more*/
     return status;
 }
 
@@ -527,10 +546,7 @@ yaflStatusEn yafl_ekf_joseph_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
     YAFL_TRY(status, \
              _joseph_update_body(_nx, _x, _up, _dp, f, v, K, _w, _y[i], r, \
                                  s, 1.0, 1.0, _l));
-
-    /*Update Q if needed!*/
-    YAFL_Q_SCALAR_UPDATE(_qff, K);
-#   undef K /*Don't nee K any more*/
+#   undef K /*Don't need K any more*/
 #   undef r
 #   undef v
 
@@ -618,11 +634,8 @@ yaflStatusEn yafl_ekf_adaptive_bierman_update_scalar(yaflKalmanBaseSt * self, \
 
     YAFL_TRY(status, \
              _bierman_update_body(_nx, _x, _up, _dp, f, v, r, nu, ac, 1.0, _l));
-
-    /*Update Q if needed!*/
-    YAFL_Q_SCALAR_UPDATE(_qff, v);
 #   undef r
-#   undef v /*Don't nee v any more*/
+#   undef v /*Don't need v any more*/
 #   undef f
 
     return status;
@@ -667,10 +680,7 @@ yaflStatusEn \
     YAFL_TRY(status, \
              _joseph_update_body(_nx, _x, _up, _dp, f, v, K, _w, nu, r, s, \
                                  ac, 1.0, _l));
-
-    /*Update Q if needed!*/
-    YAFL_Q_SCALAR_UPDATE(_qff, K);
-#   undef K /*Don't nee K any more*/
+#   undef K /*Don't need K any more*/
 #   undef r
 #   undef v
 
@@ -778,8 +788,8 @@ yaflStatusEn \
 
     /* self.x += K * nu */
     YAFL_TRY(status, yafl_math_add_vxn(nx, _x, K, nu));
-#undef D /*Don't nee D any more*/
-#undef K /*Don't nee K any more*/
+#undef D /*Don't need D any more*/
+#undef K /*Don't need K any more*/
     return status;
 }
 
@@ -866,10 +876,7 @@ yaflStatusEn \
     YAFL_TRY(status, \
              _bierman_update_body(_nx, _x, _up, _dp, f, v, r, nu, \
                                   1.0, gdot, _l));
-
-    /*Update Q if needed!*/
-    YAFL_Q_SCALAR_UPDATE(_qff, v);
-#   undef v  /*Don't nee v any more*/
+#   undef v  /*Don't need v any more*/
 #   undef f
 
     return status;
@@ -916,11 +923,8 @@ yaflStatusEn \
     YAFL_TRY(status, \
              _joseph_update_body(_nx, _x, _up, _dp, f, v, K, _w, nu, r, s, \
                                  1.0, gdot, _l));
-
-    /*Update Q if needed!*/
-    YAFL_Q_SCALAR_UPDATE(_qff, K);
-#   undef K  /*Don't nee K any more*/
-#   undef v  /*Don't nee v any more*/
+#   undef K  /*Don't need K any more*/
+#   undef v  /*Don't need v any more*/
     return status;
 }
 
@@ -962,10 +966,7 @@ yaflStatusEn \
 
     YAFL_TRY(status, _bierman_update_body(_nx, _x, _up, _dp, f, v, r, nu, \
                                           ac, gdot, _l));
-
-    /*Update Q if needed!*/
-    YAFL_Q_SCALAR_UPDATE(_qff, v);
-#   undef v  /*Don't nee v any more*/
+#   undef v  /*Don't need v any more*/
 #   undef f
 
     return status;
@@ -1014,10 +1015,7 @@ yaflStatusEn \
     YAFL_TRY(status, \
              _joseph_update_body(_nx, _x, _up, _dp, f, v, K, _w, nu, r, s, \
                                  ac, gdot, _l));
-
-    /*Update Q if needed!*/
-    YAFL_Q_SCALAR_UPDATE(_qff, K);
-#   undef K  /*Don't nee K any more*/
+#   undef K  /*Don't need K any more*/
 #   undef v
 
     return status;
@@ -1030,8 +1028,13 @@ yaflStatusEn \
 #undef _jhx
 
 #undef _hy
+
+#undef _sh
+#undef _sd
+
 #undef _w
 #undef _d
+
 #undef _qff
 
 /*=============================================================================
@@ -2300,6 +2303,7 @@ const yaflUKFSigmaMethodsSt yafl_ukf_julier_spm =
 #undef _rcb
 
 #undef _x
+#undef _xp
 #undef _y
 
 #undef _up
@@ -2312,6 +2316,8 @@ const yaflUKFSigmaMethodsSt yafl_ukf_julier_spm =
 #undef _dr
 
 #undef _l
+
+#undef _rff
 
 #undef _nx
 #undef _nz

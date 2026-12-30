@@ -68,6 +68,7 @@ struct _yaflKalmanBaseSt {
     yaflKalmanUpdateCBP rcb; /*R update Call Back*/
 
     yaflFloat * x;  /*State vector*/
+    yaflFloat * xp; /*Prior state vector*/
     yaflFloat * y;  /*Innovation vector*/
 
     yaflFloat * Up; /*Upper triangular part of P*/
@@ -90,6 +91,7 @@ struct _yaflKalmanBaseSt {
 /*---------------------------------------------------------------------------*/
 #define YAFL_KALMAN_BASE_MEMORY_MIXIN(nx, nz) \
     yaflFloat x[nx];                          \
+    yaflFloat xp[nx];                         \
     yaflFloat y[nz];                          \
                                               \
     yaflFloat Up[((nx - 1) * nx)/2];          \
@@ -111,6 +113,7 @@ struct _yaflKalmanBaseSt {
     .zrf = (yaflKalmanResFuncP)_zrf,                                     \
                                                                          \
     .x   = _mem.x,                                                       \
+    .xp  = _mem.xp,                                                      \
     .y   = _mem.y,                                                       \
                                                                          \
     .Up  = _mem.Up,                                                      \
@@ -156,7 +159,11 @@ struct _yaflEKFBaseSt {
     yaflKalmanFuncP jf; /*Jacobian of a state transition function*/
     yaflKalmanFuncP jh; /*Jacobian of a measurement function*/
 
-    yaflFloat * H;   /*Measurement Jacobian values*/
+    yaflFloat * H;    /*Measurement Jacobian values*/
+
+    yaflFloat * Sh; /* Scratchpad memory for prior HUp */
+    yaflFloat * Sd; /* Scratchpad memory for prior Dp */
+
     yaflFloat * W;   /*Scratchpad memory block matrix*/
     yaflFloat * D;   /*Scratchpad memory diagonal matrix*/
 
@@ -168,6 +175,8 @@ struct _yaflEKFBaseSt {
     YAFL_KALMAN_BASE_MEMORY_MIXIN(nx, nz); \
                                            \
     yaflFloat H[nz * nx];                  \
+    yaflFloat Sh[nz * nx];                 \
+    yaflFloat Sd[nx];                      \
     union {                                \
         yaflFloat x[2 * nx * nx];          \
         yaflFloat z[(nx + nz) * nz];       \
@@ -189,6 +198,8 @@ struct _yaflEKFBaseSt {
     .jh  = (yaflKalmanFuncP)_jh,                                              \
                                                                               \
     .H   = _mem.H,                                                            \
+    .Sh  = _mem.Sh,                                                           \
+    .Sd  = _mem.Sd,                                                           \
     .W   = _mem.W.x,                                                          \
     .D   = _mem.D.x,                                                          \
                                                                               \

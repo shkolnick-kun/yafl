@@ -38,32 +38,27 @@ clean, noisy, t = case_data(N, STD)
 #------------------------------------------------------------------------------
 class A(UDExtendedKalmanFilter):
 
-    def _scalar_update(self, nu, h, r):
+    def update(self, z):
+        h = self.jhx(self.x)
+        Pzz = h.dot(self.P.dot(h.T))
 
         x_prior = self.x.copy()
 
-        super()._scalar_update(nu, h, r)
-
-        if self.qff > 0:
-            knu = self.x - x_prior
-            self.Q += self.qff * np.outer(knu, knu)
-
-
-    def update(self, z):
-
-        if self.rff > 0:
-            self.R *= 1.0 - self.rff
-            self.R += self.rff * np.outer(self.y, self.y)
-            h = self.jhx(self.x)
-            self.R += self.rff * h.dot(self.P.dot(h.T))
+        super().update(z, self.jhx, self.hx)
 
         if self.qff > 0:
             self.Q *= 1.0 - self.qff
 
-        super().update(z, self.jhx, self.hx)
+            knu = self.x - x_prior
+            self.Q += self.qff * np.outer(knu, knu)
+
 
         if self.rff > 0:
             self.y = z - self.hx(self.x)
+
+            self.R *= 1.0 - self.rff
+            self.R += self.rff * np.outer(self.y, self.y)
+            self.R += self.rff * Pzz
         else:
             self.y = np.dot(self.Dm, self.y)
 
@@ -96,12 +91,12 @@ a.R = aur.dot(adr.dot(aur.T))
 a.hx  = _hx
 a.jhx = _jhx
 
-a.rff = 0.001
+a.rff = 0.0001
 a.qff = 0.0001
 
 #------------------------------------------------------------------------------
 b = case_ekf(B, STD)
-b.rff = 0.001
+b.rff = 0.0001
 b.qff = 0.0001
 #------------------------------------------------------------------------------
 start = time.time()
@@ -129,5 +124,5 @@ plt.show()
 
 plt.plot(noisy[:,0], noisy[:,1], xa[:,0], xa[:,2])
 plt.show()
-plt.plot(clean[:,0], clean[:,1], xa[:,0], xa[:,2])
+plt.plot(clean[:,0], clean[:,1], xb[:,0], xb[:,2])
 plt.show()
