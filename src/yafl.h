@@ -253,7 +253,7 @@ YAFL_EKF_PREDICT_WRAPPER(_yafl_ada_ekf_predict_wrapper, yaflEKFAdaptiveSt)
 /*-----------------------------------------------------------------------------
                            Adaptive Bierman filter
 -----------------------------------------------------------------------------*/
-#define YAFL_EKF_ADAPTIVE_BIERAMN_PREDICT _yafl_ada_ekf_predict_wrapper
+#define YAFL_EKF_ADAPTIVE_BIERMAN_PREDICT _yafl_ada_ekf_predict_wrapper
 YAFL_EKF_UPDATE_IMPL(yafl_ekf_adaptive_bierman_update, yaflEKFAdaptiveSt)
 
 /*-----------------------------------------------------------------------------
@@ -314,7 +314,7 @@ YAFL_EKF_PREDICT_WRAPPER(_yafl_rob_ekf_predict_wrapper, yaflEKFRobustSt)
 /*-----------------------------------------------------------------------------
                            Robust Bierman filter
 -----------------------------------------------------------------------------*/
-#define YAFL_EKF_ROBUST_BIERAMN_PREDICT _yafl_rob_ekf_predict_wrapper
+#define YAFL_EKF_ROBUST_BIERMAN_PREDICT _yafl_rob_ekf_predict_wrapper
 YAFL_EKF_UPDATE_IMPL(yafl_ekf_robust_bierman_update, yaflEKFRobustSt)
 
 /*-----------------------------------------------------------------------------
@@ -350,7 +350,7 @@ YAFL_EKF_PREDICT_WRAPPER(_yafl_ada_rob_predict_wrapper, \
 /*-----------------------------------------------------------------------------
                            Adaptive Bierman filter
 -----------------------------------------------------------------------------*/
-#define YAFL_EKF_ADAPTIVE_ROBUST_BIERAMN_PREDICT _yafl_ada_rob_predict_wrapper
+#define YAFL_EKF_ADAPTIVE_ROBUST_BIERMAN_PREDICT _yafl_ada_rob_predict_wrapper
 YAFL_EKF_UPDATE_IMPL(yafl_ekf_adaptive_robust_bierman_update, \
                      yaflEKFAdaptiveRobustSt)
 
@@ -506,11 +506,13 @@ static inline yaflStatusEn yafl_ukf_post_init(yaflUKFBaseSt * self)
 
 static inline yaflStatusEn yafl_ukf_gen_sigmas(yaflUKFBaseSt * self)
 {
+    yaflStatusEn status = YAFL_ST_OK;
     YAFL_CHECK(self,                YAFL_ST_INV_ARG_1);
     YAFL_CHECK(self->sp_meth,       YAFL_ST_INV_ARG_1);
     YAFL_CHECK(self->sp_meth->spgf, YAFL_ST_INV_ARG_1);
-    self->sp_meth->spgf(self);
-    return self->sp_meth->wf(self);
+    YAFL_TRY(status, self->sp_meth->spgf(self));
+    YAFL_TRY(status, self->sp_meth->wf(self));
+    return status;
 }
 
 yaflStatusEn yafl_ukf_base_predict(yaflUKFBaseSt * self);

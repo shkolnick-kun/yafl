@@ -36,7 +36,7 @@ class IMMEstimatorA(object):
         self.mu        = mu
         self.M         = M
         self.HJacobian = HJacobian
-        self.Hx        = Hx 
+        self.Hx        = Hx
         self.cbar      = np.zeros_like(mu)
         self.omega     = np.zeros_like(M)
         self.P         = np.zeros_like(filters[0].P)
@@ -45,12 +45,12 @@ class IMMEstimatorA(object):
 
     def predict(self):
         xs, Ps = [], []
-        
+
         self.cbar = np.dot(self.mu, self.M)
         for j in range(self.N):
             for i in range(self.N):
                 self.omega[j,i] = self.M[j,i] * self.mu[j] / self.cbar[i]
-                
+
         for i, (f, w) in enumerate(zip(self.filters, self.omega.T)):
             x = np.zeros(self.x.shape)
             for kf, wj in zip(self.filters, w):
@@ -62,29 +62,29 @@ class IMMEstimatorA(object):
                 y = kf.x - x
                 P += wj * (np.outer(y, y) + kf.P)
             Ps.append(P)
-            
+
         for i, f in enumerate(self.filters):
             f.x = xs[i]
             f.P = Ps[i]
             f.predict()
-            
+
     def update(self, z):
 
         s = 0.0
-        
+
         for i, f in enumerate(self.filters):
-            f.update(z, self.HJacobian, self.Hx)    
+            f.update(z, self.HJacobian, self.Hx)
             self.mu[i] = f.likelihood * self.cbar[i]
             s += self.mu[i]
-            
+
         for i in range(self.N):
             self.mu[i] /= s
-        
+
         self.mu /= np.sum(self.mu)
-        
+
         self.x.fill(0.)
         self.P.fill(0.)
-        
+
         for f, w in zip(self.filters, self.mu):
             self.x += f.x * w
 
@@ -97,14 +97,14 @@ def imm_ab_test(a, b, measurements):
 
     xa = []
     xb = []
-    
-    ua = [] 
+
+    ua = []
     ub = []
 
     dP = []
     dx = []
     du = []
-    
+
     nx = len(a.x)
     nb = len(a.mu)
 
@@ -142,7 +142,7 @@ def _ca(x, dt, **fx_args):
     x = x.copy()
     x[0] += (x[1] + 0.5 * x[2] * dt) * dt
     x[1] += x[2] * dt
-    return x    
+    return x
 
 def _jca(x, dt, **fx_args):
     F = np.array([
@@ -156,7 +156,7 @@ def _jca(x, dt, **fx_args):
 def _cv(x, dt, **fx_args):
     x = x.copy()
     x[0] += x[1] * dt
-    return x    
+    return x
 
 def _jcv(x, dt, **fx_args):
     F = np.array([
@@ -197,7 +197,7 @@ for i in range(N):
     t += _dt
     tgt = _ca(tgt, _dt)
 
-#CV
+#CA
 tgt[2] = 0.1
 for i in range(N):
     time.append(t)

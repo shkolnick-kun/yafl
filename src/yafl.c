@@ -365,6 +365,7 @@ do {                                                                   \
     if (qff > 0.0)                                                     \
     {                                                                  \
         yaflStatusEn status_q = status;                                \
+        YAFL_CHECK(qff <= 1.0, YAFL_ST_INV_ARG_1);                     \
         YAFL_CHECK(_uq, YAFL_ST_INV_ARG_1);                            \
         YAFL_CHECK(_dq, YAFL_ST_INV_ARG_1);                            \
         YAFL_TRY(status_q, yafl_math_udu_up(_nx, _uq, _dq, qff, knu)); \
@@ -1339,7 +1340,7 @@ static inline yaflStatusEn _yafl_ukf_compute_residual(yaflUKFBaseSt * self, \
     rff = _kalman_self->rff;
     if (rff  > 0.0)
     {
-        YAFL_CHECK(rff < 1.0, YAFL_ST_INV_ARG_1);
+        YAFL_CHECK(rff <= 1.0, YAFL_ST_INV_ARG_1);
         /*Compute residual if needed (need to generate new sigmas)*/
         YAFL_TRY(status, yafl_ukf_gen_sigmas(self));
         YAFL_TRY(status, _yafl_ukf_compute_sigmas_z_and_zp(self));
@@ -1761,7 +1762,7 @@ static inline yaflStatusEn _yafl_ukf_compute_ms_zp_s(yaflUKFBaseSt * self)
         yaflFloat tmp;
         yaflStatusEn r_status = YAFL_ST_OK; /*For silent R regularization*/
 
-        YAFL_CHECK(rff < 1.0,  YAFL_ST_INV_ARG_1);
+        YAFL_CHECK(rff <= 1.0,  YAFL_ST_INV_ARG_1);
         YAFL_CHECK(dr,         YAFL_ST_INV_ARG_1);
 
         YAFL_TRY(status, _unscented_mean(self, nz, _zp, np, sigmas_z, _zmf));
@@ -2402,6 +2403,12 @@ yaflStatusEn yafl_imm_predict(yaflIMMCBSt * self)
     szu = nu * sizeof(yaflFloat);
 
     YAFL_TRY(status, yafl_math_set_vtm(nb, nb, self->cbar, self->mu, self->M));
+
+    for (i = 0; i < nb; i++)
+    {
+        self->cbar[i] = (self->cbar[i] < YAFL_EPS) ? YAFL_EPS : self->cbar[i];
+    }
+
     for (j = 0; j < nb; j++)
     {
         yaflInt nbj = nb * j;
