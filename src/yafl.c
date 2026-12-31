@@ -2412,7 +2412,11 @@ yaflStatusEn yafl_imm_predict(yaflIMMCBSt * self)
 
     for (i = 0; i < nb; i++)
     {
-        self->cbar[i] = (self->cbar[i] < YAFL_EPS) ? YAFL_EPS : self->cbar[i];
+        if (self->cbar[i] < YAFL_EPS)
+        {
+            self->cbar[i] = YAFL_EPS;
+            status       |= YAFL_ST_MSK_REGULARIZED;
+        }
     }
 
     for (j = 0; j < nb; j++)
@@ -2569,13 +2573,20 @@ yaflStatusEn yafl_imm_update(yaflIMMCBSt * self, yaflFloat * z)
         yaflFloat li = YAFL_EXP(*self->bank[i].filter->l);
         if (li < YAFL_EPS)
         {
-            li = YAFL_EPS;
+            li      = YAFL_EPS;
             status |= YAFL_ST_MSK_REGULARIZED;
         }
 
         self->mu[i] = self->cbar[i] * li;
         s += self->mu[i];
     }
+
+    if (s < YAFL_EPS)
+    {
+        s       = YAFL_EPS;
+        status |= YAFL_ST_MSK_REGULARIZED;
+    }
+
     /*Finalize mode probabilities*/
     for (i = 0; i < nb; i++)
     {
