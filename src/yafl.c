@@ -1340,13 +1340,13 @@ yaflStatusEn yafl_ukf_base_update(yaflUKFBaseSt * self, yaflFloat * z, \
     YAFL_TRY(status, _yafl_ukf_compute_pzx(self));
     /*Now _sigmas_z and _sigmas_x may be spoiled*/
 
-    /*Compute H.dot(Up.dot(Dp))*/
+    /*Compute H.dot(Up)*/
     for (i = 0; i < nz; i++)
     {
         yaflFloat * h;
         h = _pzx + nx * i;
-        YAFL_TRY(status, yafl_math_ruv(nx, h, _uup));
-        /* h = (H.dot(Up.dot(Dp)))[i] */
+        YAFL_TRY(status,     yafl_math_ruv(nx, h, _uup   ));
+        YAFL_TRY(status, YAFL_MATH_SET_RDV(nx, h, _udp, h));
     }
 
     /*Save prior H*Up and Dp for R update (if needed)*/
@@ -1354,12 +1354,8 @@ yaflStatusEn yafl_ukf_base_update(yaflUKFBaseSt * self, yaflFloat * z, \
     {
         YAFL_CHECK(_ush, YAFL_ST_INV_ARG_1);
         YAFL_CHECK(_usd, YAFL_ST_INV_ARG_1);
-        for (i = 0; i < nz; i++)
-        {
-            yaflFloat * h = _pzx + nx * i;
-            YAFL_TRY(status, YAFL_MATH_SET_RDV(nx, _ush + nx * i, _udp, h));
-        }
-        memcpy((void *)_usd, (void *)_udp, nx * sizeof(yaflFloat));
+        memcpy((void *)_ush, (void *)_pzx, nz * nx * sizeof(yaflFloat));
+        memcpy((void *)_usd, (void *)_udp,      nx * sizeof(yaflFloat));
     }
 
     /*Compute innovation*/
@@ -1443,24 +1439,22 @@ yaflStatusEn yafl_ukf_bierman_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
 {
     yaflStatusEn status = YAFL_ST_OK;
     yaflInt nx;
-    yaflFloat * v;
+    yaflFloat * f;
 
     YAFL_SCALAR_UPDATE_ARGS_CHECKS();
 
     nx = _nx;
     YAFL_UKF_BIERMAN_SELF_INTERNALS_CHECKS();
 
-    /*v = (H.dot(Up.dot(Dp)))[i]*/
-    v = _upzx + nx * i;
+    f = _upzx + nx * i;
 
-    /* f = v.dot(inv(Dp)) = (H.dot(Up))[i] */
-#   define f _usx
-    YAFL_TRY(status, YAFL_MATH_SET_RDV(nx, f, _dp, v));
+#   define v _usx
+    YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
     YAFL_TRY(status, \
              _bierman_update_body(nx, _x, _up, _dp, f, v, _dr[i], _y[i], \
                                   1.0, 1.0, _ul));
-#   undef f
+#   undef v
     return status;
 }
 
@@ -1471,7 +1465,7 @@ yaflStatusEn yafl_ukf_adaptive_bierman_update_scalar(yaflKalmanBaseSt * self, ya
 {
     yaflStatusEn status = YAFL_ST_OK;
     yaflInt nx;
-    yaflFloat * v;
+    yaflFloat * f;
     yaflFloat nu;
     yaflFloat r;
     yaflFloat ac;
@@ -1480,12 +1474,10 @@ yaflStatusEn yafl_ukf_adaptive_bierman_update_scalar(yaflKalmanBaseSt * self, ya
     nx = _nx;
     YAFL_UKF_BIERMAN_SELF_INTERNALS_CHECKS();
 
-    /*v = (H.dot(Up.dot(Dp)))[i]*/
-    v = _upzx + nx * i;
+    f = _upzx + nx * i;
 
-    /* f = v.dot(inv(Dp)) = (H.dot(Up))[i] */
-#   define f _usx
-    YAFL_TRY(status, YAFL_MATH_SET_RDV(nx, f, _dp, v));
+#   define v _usx
+    YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
     nu = self->y[i];
     r  = self->Dr[i];
@@ -1496,7 +1488,7 @@ yaflStatusEn yafl_ukf_adaptive_bierman_update_scalar(yaflKalmanBaseSt * self, ya
 
     YAFL_TRY(status, \
              _bierman_update_body(nx, _x, _up, _dp, f, v, r, _y[i], ac, 1.0, _ul));
-#   undef f
+#   undef v
     return status;
 }
 
@@ -1517,7 +1509,7 @@ yaflStatusEn yafl_ukf_robust_bierman_update_scalar(yaflKalmanBaseSt * self, \
     yaflFloat gdot = 1.0;
     yaflFloat nu   = 0.0;
     yaflFloat r;
-    yaflFloat * v;
+    yaflFloat * f;
 
     YAFL_SCALAR_UPDATE_ARGS_CHECKS();
 
@@ -1529,17 +1521,15 @@ yaflStatusEn yafl_ukf_robust_bierman_update_scalar(yaflKalmanBaseSt * self, \
 
     YAFL_TRY(status, YAFL_UKF_SCALAR_ROBUSTIFY(self, &gdot, &nu, r, i));
 
-    /*v = (H.dot(Up.dot(Dp)))[i]*/
-    v = _upzx + nx * i;
+    f = _upzx + nx * i;
 
-    /* f = v.dot(inv(Dp)) = (H.dot(Up))[i] */
-#   define f _usx
-    YAFL_TRY(status, YAFL_MATH_SET_RDV(nx, f, _dp, v));
+#   define v _usx
+    YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
     YAFL_TRY(status, \
              _bierman_update_body(nx, _x, _up, _dp, f, v, r, nu, \
                                   1.0, gdot, _ul));
-#   undef f
+#   undef v
     return status;
 }
 
@@ -1556,7 +1546,7 @@ yaflStatusEn \
     yaflFloat ac   = 1.0;
     yaflFloat nu   = 0.0;
     yaflFloat r;
-    yaflFloat * v;
+    yaflFloat * f;
 
     YAFL_SCALAR_UPDATE_ARGS_CHECKS();
 
@@ -1568,12 +1558,10 @@ yaflStatusEn \
 
     YAFL_TRY(status, YAFL_UKF_SCALAR_ROBUSTIFY(self, &gdot, &nu, r, i));
 
-    /*v = (H.dot(Up.dot(Dp)))[i]*/
-    v = _upzx + nx * i;
+    f = _upzx + nx * i;
 
-    /* f = v.dot(inv(Dp)) = (H.dot(Up))[i] */
-#   define f _usx
-    YAFL_TRY(status, YAFL_MATH_SET_RDV(nx, f, _dp, v));
+#   define v _usx
+    YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
     YAFL_TRY(status, \
              _adaptive_correction(nx, &ac, 0, f, v, r, nu, gdot, \
@@ -1581,7 +1569,7 @@ yaflStatusEn \
 
     YAFL_TRY(status, \
              _bierman_update_body(nx, _x, _up, _dp, f, v, r, nu, ac, gdot, _ul));
-#   undef f
+#   undef v
     return status;
 }
 
