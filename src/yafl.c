@@ -1348,6 +1348,7 @@ yaflStatusEn yafl_ukf_base_update(yaflUKFBaseSt * self, yaflFloat * z, \
         YAFL_TRY(status,     yafl_math_ruv(nx, h, _uup   ));
         YAFL_TRY(status, YAFL_MATH_SET_RDV(nx, h, _udp, h));
     }
+    /*Now Pzx == H.dot(Up)*/
 
     /*Save prior H*Up and Dp for R update (if needed)*/
     if ((_urff > 0.0) && (_urff < 1.0))
@@ -1361,9 +1362,10 @@ yaflStatusEn yafl_ukf_base_update(yaflUKFBaseSt * self, yaflFloat * z, \
     /*Compute innovation*/
     YAFL_TRY(status, _compute_res(_kalman_self, nz, _uzrf, _uy, z, _zp));
 
-    /* Decorrelate measurements*/
-    YAFL_TRY(status, yafl_math_ruv(nz,      _uy, _uur));
+    /* Decorrelate measurements Md = inv(Ur)*/
+    YAFL_TRY(status, yafl_math_ruv(nz,      _uy, _uur)); /*y = Md.dot(y)*/
     YAFL_TRY(status, yafl_math_rum(nz, nx, _pzx, _uur));
+    /*Now Pzx == Md.dot(H.dot(Up))*/
 
     /*Start log likelihood computation*/
     *_kalman_self->l = nz * YAFL_L2PI;
@@ -1446,8 +1448,10 @@ yaflStatusEn yafl_ukf_bierman_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
     nx = _nx;
     YAFL_UKF_BIERMAN_SELF_INTERNALS_CHECKS();
 
+    /*f == Md.dot(H.dot(Up))[i]*/
     f = _upzx + nx * i;
 
+    /*v = f.dot(Dp)*/
 #   define v _usx
     YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
@@ -1474,8 +1478,10 @@ yaflStatusEn yafl_ukf_adaptive_bierman_update_scalar(yaflKalmanBaseSt * self, ya
     nx = _nx;
     YAFL_UKF_BIERMAN_SELF_INTERNALS_CHECKS();
 
+    /*f == Md.dot(H.dot(Up))[i]*/
     f = _upzx + nx * i;
 
+    /*v = f.dot(Dp)*/
 #   define v _usx
     YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
@@ -1521,8 +1527,10 @@ yaflStatusEn yafl_ukf_robust_bierman_update_scalar(yaflKalmanBaseSt * self, \
 
     YAFL_TRY(status, YAFL_UKF_SCALAR_ROBUSTIFY(self, &gdot, &nu, r, i));
 
+    /*f == Md.dot(H.dot(Up))[i]*/
     f = _upzx + nx * i;
 
+    /*v = f.dot(Dp)*/
 #   define v _usx
     YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
@@ -1558,8 +1566,10 @@ yaflStatusEn \
 
     YAFL_TRY(status, YAFL_UKF_SCALAR_ROBUSTIFY(self, &gdot, &nu, r, i));
 
+    /*f == Md.dot(H.dot(Up))[i]*/
     f = _upzx + nx * i;
 
+    /*v = f.dot(Dp)*/
 #   define v _usx
     YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
