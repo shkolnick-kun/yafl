@@ -123,7 +123,7 @@ class UDExtendedKalmanHinfFilterPrior2(UDExtendedKalmanFilter):
         UDExtendedKalmanFilter.__init__(self, dim_x, dim_z, dim_u)
         self.beta_1 = chi2.ppf(1.0 - alpha, 1)
 
-    def _scalar_update(self, nu, h, r):
+    def _scalar_update(self, nu, hUp, r):
         """Joseph/Hinfinity scalar update using prior errors
 
         Parameters
@@ -139,7 +139,7 @@ class UDExtendedKalmanHinfFilterPrior2(UDExtendedKalmanFilter):
         """
         u, d, n = self.U, self.D, self.dim_x
 
-        f = h.dot(u)
+        f = hUp
         v = d * f
         c = f.dot(v)
         s = c + r

@@ -440,6 +440,28 @@ yaflStatusEn yafl_ekf_bierman_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
 /*=============================================================================
                                 Joseph filter
 =============================================================================*/
+/*
+Joseph scalar update body.
+
+Memory requirements for arguments:
+
+  x   - nx          floats, state vector (in/out).
+  u   - nx*(nx-1)/2 floats, upper triangular part of Up (in/out).
+  d   - nx          floats, diagonal part of Dp (in/out).
+  f   - nx          floats, decorrelated H*Up row (in, may be modified in place).
+  v   - (nx + 1)    floats, working vector (in/out), see note.
+  k   - nx          floats, gain vector (out).
+  w   - nx*(nx+1)   floats, MWGS scratchpad matrix (in/out).
+  l   - 1           float , log-likelihood accumulator (in/out).
+
+  Note: v and the MWGS diagonal extension (D[nx]) share the same buffer,
+        so v must provide at least (nx+1) floats.
+
+  All argument buffers must be non-overlapping:
+    - x, u, d, f, v, k, w, l must not alias each other
+      (except as explicitly noted for v and D[nx]).
+*/
+
 static inline yaflStatusEn \
     _joseph_update_body(yaflInt nx,    yaflFloat * x, yaflFloat * u, \
                         yaflFloat * d, yaflFloat * f, yaflFloat * v, \
@@ -467,6 +489,7 @@ static inline yaflStatusEn \
     YAFL_TRY(status, yafl_math_set_vxn(nx, v, v, ac / s));
     YAFL_TRY(status, yafl_math_set_uv(nx, k, u, v));
 
+    /*Will reuse v memory for MWGSU*/
 #   define D v
     /*Set W and D*/
     /*May be used in place*/
@@ -538,7 +561,7 @@ yaflStatusEn yafl_ekf_joseph_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
     s += r;
 
     /*K = Up.dot(v/s) = Up.dot(v)/s*/
-    k = v + _nx;
+    k = v + _nx + 1; /*Plus one reserve for D expansion.*/
     YAFL_TRY(status, \
              _joseph_update_body(_nx, _x, _up, _dp, f, v, k, _w, _y[i], r, \
                                  s, 1.0, 1.0, _l));
@@ -661,7 +684,7 @@ yaflStatusEn \
                                   ((yaflEKFAdaptiveSt *)self)->chi2));
 
     /* K = Up.dot(v * ac / s) = Up.dot(v) * (ac / s) */
-    k = v + _nx;
+    k = v + _nx + 1; /*Plus one reserve for D expansion.*/
     YAFL_TRY(status, \
              _joseph_update_body(_nx, _x, _up, _dp, f, v, k, _w, nu, r, s, \
                                  ac, 1.0, _l));
@@ -751,7 +774,6 @@ yaflStatusEn \
              _bierman_update_body(_nx, _x, _up, _dp, f, v, r, nu, \
                                   1.0, gdot, _l));
 #   undef v  /*Don't need v any more*/
-#   undef f
 
     return status;
 }
@@ -789,7 +811,7 @@ yaflStatusEn \
     s = r + gdot * s;
 
     /*K = Up.dot(v/s) = Up.dot(v)/s*/
-    k = v + _nx;
+    k = v + _nx + 1; /*Plus one reserve for D expansion.*/
     YAFL_TRY(status, \
              _joseph_update_body(_nx, _x, _up, _dp, f, v, k, _w, nu, r, s, \
                                  1.0, gdot, _l));
@@ -871,7 +893,7 @@ yaflStatusEn \
                                   ((yaflEKFAdaptiveRobustSt *)self)->chi2));
 
     /* K = Up.dot(v * ac / s) = Up.dot(v) * (ac / s) */
-    k = v + _nx;
+    k = v + _nx + 1; /*Plus one reserve for D expansion.*/
     YAFL_TRY(status, \
              _joseph_update_body(_nx, _x, _up, _dp, f, v, k, _w, nu, r, s, \
                                  ac, gdot, _l));

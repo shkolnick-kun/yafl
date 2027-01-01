@@ -182,11 +182,21 @@ struct _yaflEKFBaseSt {
         yaflFloat z[(nx + nz) * nz];       \
     } W;                                   \
     union {                                \
-        yaflFloat x[2 * nx];               \
+        yaflFloat x[2 * nx + 1];           \
         yaflFloat z[nx + nz];              \
     } D
 
+/*
+Note on D.x size:
+ - For Josef updates we need:
+   - nx       floats for K,
+   - nx       floats for f,
+   - (nx + 1) floats for v as it is also used for D[nx + 1] in MWGS update.
 
+ - We have:
+   - nx        floats in h
+   - (2*nx +1) floats in D.x
+*/
 
 /*---------------------------------------------------------------------------*/
 #define YAFL_EKF_BASE_INITIALIZER(_f, _jf, _h, _jh, _zrf, _nx, _nz,           \

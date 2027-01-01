@@ -38,17 +38,17 @@ clean, noisy, t = case_data(N, STD)
 #------------------------------------------------------------------------------
 class A(UDExtendedKalmanFilter):
     def update(self, z):
-
-        if self.rff > 0:
-            self.R *= 1.0 - self.rff
-            self.R += self.rff * np.outer(self.y, self.y)
-            h = self.jhx(self.x)
-            self.R += self.rff * h.dot(self.P.dot(h.T))
+        h = self.jhx(self.x)
+        Pzz = h.dot(self.P.dot(h.T))
 
         super().update(z, self.jhx, self.hx)
 
         if self.rff > 0:
             self.y = z - self.hx(self.x)
+
+            self.R *= 1.0 - self.rff
+            self.R += self.rff * np.outer(self.y, self.y)
+            self.R += self.rff * Pzz
         else:
             self.y = np.dot(self.Dm, self.y)
 

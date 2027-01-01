@@ -321,7 +321,7 @@ class UDExtendedKalmanFilter(object):
         self.U_prior = np.copy(self.U)
         self.D_prior = np.copy(self.D)
 
-    def _scalar_update(self, nu, h, r):
+    def _scalar_update(self, nu, hUp, r):
         """Joseph scalar update
 
         Parameters
@@ -337,7 +337,7 @@ class UDExtendedKalmanFilter(object):
         """
         u, d, n = self.U, self.D, self.dim_x
 
-        f = h.dot(u)
+        f = hUp
         v = d * f
 
         a = r + f.dot(v)
@@ -427,9 +427,11 @@ class UDExtendedKalmanFilter(object):
         self.S = dot(H, dot(self.P, H.T)) + self.R
         self.SI = linalg.inv(self.S)
 
+
+
         #Scalar updates
         dy = dot(Dm, self.y)
-        dh = dot(Dm, H)
+        dh = dot(Dm, H.dot(self.U))
         for j in range(self.dim_z):
             self._scalar_update(dy[j], dh[j], Dr[j])
 
