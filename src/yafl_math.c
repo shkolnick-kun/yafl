@@ -1013,6 +1013,13 @@ yaflStatusEn yafl_math_udu_down(yaflInt sz, yaflFloat *res_u, yaflFloat *res_d, 
 
     /*Compute alpha0*/
     pj = v[0];
+
+    if (res_d[0] < YAFL_EPS)
+    {
+        res_d[0] = YAFL_EPS;
+        status  |= YAFL_ST_MSK_REGULARIZED;
+    }
+
     dj = pj * pj / res_d[0];
     for (j = 1; j < sz; j++)
     {
