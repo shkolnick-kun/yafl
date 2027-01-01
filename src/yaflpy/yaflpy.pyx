@@ -272,11 +272,6 @@ cdef extern from "yafl.c":
         yafl_ekf_adaptive_joseph_update_scalar(yaflKalmanBaseSt * self, \
                                                yaflInt i)
 
-    #--------------------------------------------------------------------------
-    # For demonstration purposes only
-    cdef yaflStatusEn \
-    yafl_ekf_do_not_use_this_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
-
     #==========================================================================
     ctypedef struct yaflEKFRobustSt:
         yaflEKFBaseSt   base
@@ -2978,17 +2973,6 @@ cdef class AdaptiveJoseph(yaflAdaptiveBase):
     def _update(self):
         return yafl_ekf_base_update(&self.c_self.base.base, &self.v_z[0], \
                                     yafl_ekf_adaptive_joseph_update_scalar)
-
-#------------------------------------------------------------------------------
-cdef class DoNotUseThisFilter(yaflAdaptiveBase):
-    """
-    WARNING!!!
-    DO NOT USE THIS variant of Adaptive Joseph filter !!!
-    It was implemented to show some flaws of the corresponding algorithm!
-    """
-    def _update(self):
-        return yafl_ekf_base_update(&self.c_self.base.base, &self.v_z[0], \
-                                    yafl_ekf_do_not_use_this_update_scalar)
 
 #==============================================================================
 #                        Robust filter basic class

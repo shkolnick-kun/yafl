@@ -273,24 +273,6 @@ YAFL_EKF_UPDATE_IMPL(yafl_ekf_adaptive_bierman_update, yaflEKFAdaptiveSt)
 #define YAFL_EKF_ADAPTIVE_JOSEPH_PREDICT _yafl_ada_ekf_predict_wrapper
 YAFL_EKF_UPDATE_IMPL(yafl_ekf_adaptive_joseph_update, yaflEKFAdaptiveSt)
 
-/*-----------------------------------------------------------------------------
-                                 WARNING!!!
-
-             DO NOT USE THIS variant of Adaptive Joseph filter !!!
-
-     It was implemented to show some flaws of the corresponding algorithm!
------------------------------------------------------------------------------*/
-yaflStatusEn \
-    yafl_ekf_do_not_use_this_update_scalar(yaflKalmanBaseSt * self, yaflInt i);
-
-
-static inline yaflStatusEn \
-    yafl_ekf_do_not_use_this_update(yaflEKFAdaptiveSt * self, yaflFloat * z)
-{
-    return yafl_ekf_base_update((yaflKalmanBaseSt *)self, z, \
-                                yafl_ekf_do_not_use_this_update_scalar);
-}
-
 /*=============================================================================
                     Robust UD-factorized EKF definitions
 =============================================================================*/

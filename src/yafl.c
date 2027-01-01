@@ -10,7 +10,6 @@
     Unless required by applicable law or agreed to in writing,
     software distributed under the License is distributed on an "AS IS" BASIS,
     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-
     See the License for the specific language governing permissions
     and limitations under the License.
 ******************************************************************************/
@@ -232,8 +231,11 @@ yaflStatusEn yafl_ekf_base_update(yaflKalmanBaseSt * self, yaflFloat * z, yaflKa
     /*Compute innovation*/
     YAFL_TRY(status, _yafl_ekf_compute_error(self, z));
 
-    /*Compute measurement Jacobian*/
-    YAFL_TRY(status, _jhx(self, _hy, _x)); /* self.H = jh(x,...) */
+    /* W = H = jhx(x) */
+    YAFL_TRY(status, _jhx(self, _w, _x));
+
+    /*Hy = W * Up = H * Up*/
+    YAFL_TRY(status, yafl_math_set_mu(_nz, _nx, _hy, _w, _up));
 
     /*Start Q update if needed!*/
     if ((_qff > 0.0) && (_qff < 1.0))
@@ -248,9 +250,10 @@ yaflStatusEn yafl_ekf_base_update(yaflKalmanBaseSt * self, yaflFloat * z, yaflKa
         /*Check input data*/
         YAFL_CHECK(_up, YAFL_ST_INV_ARG_1);
         YAFL_CHECK(_dp, YAFL_ST_INV_ARG_1);
+        YAFL_CHECK(_sh, YAFL_ST_INV_ARG_1);
 
-        /* Sh = HUp */
-        YAFL_TRY(status, yafl_math_set_mu(_nz, _nx, _sh, _hy, _up));
+        /* Remember prior HUp */
+        memcpy((void *)_sh, (void *)_hy, _nz * _nx * sizeof(yaflFloat));
         /* Sd = Dp */
         memcpy((void *)_sd, (void *)_dp, _nx * sizeof(yaflFloat));
     }
@@ -258,9 +261,9 @@ yaflStatusEn yafl_ekf_base_update(yaflKalmanBaseSt * self, yaflFloat * z, yaflKa
     /*Start log likelihood computation*/
     *self->l = _nz * YAFL_L2PI;
 
-    /* Decorrelate measurement noise */
-    YAFL_TRY(status, yafl_math_ruv(_nz,      _y,  _ur));
-    YAFL_TRY(status, yafl_math_rum(_nz, _nx, _hy, _ur));
+    /*Decorrelate measurement noise: Md = inv(Ur)*/
+    YAFL_TRY(status, yafl_math_ruv(_nz,      _y,  _ur)); /* Hy = Md.dot(y) */
+    YAFL_TRY(status, yafl_math_rum(_nz, _nx, _hy, _ur)); /* Hy = Md.dot(H.dot(Up)) */
 
     /* Do scalar updates */
     for (j = 0; j < _nz; j++)
@@ -315,6 +318,7 @@ yaflStatusEn yafl_ekf_base_update(yaflKalmanBaseSt * self, yaflFloat * z, yaflKa
 
     return status;
 }
+
 /*=============================================================================
                                 Bierman filter
 =============================================================================*/
@@ -416,24 +420,19 @@ do {                                          \
 yaflStatusEn yafl_ekf_bierman_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
 {
     yaflStatusEn status = YAFL_ST_OK;
-    yaflFloat * h;
+    yaflFloat * f;
 
     YAFL_SCALAR_UPDATE_ARGS_CHECKS();
     YAFL_EKF_BIERMAN_SELF_INTERNALS_CHECKS();
 
-    h = _hy + _nx * i;
-    /* f = h.dot(Up) */
-#   define f _d
-    YAFL_TRY(status, yafl_math_set_vtu(_nx, f, h, _up));
+    f = _hy + _nx * i; /* Hy == Md.dot(H.dot(Up)) */
 
-    /* v = f.dot(Dp).T = Dp.dot(f.T).T */
-#define v h /*Don't need h any more, use it to store v*/
+#   define v _d
     YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
     YAFL_TRY(status, \
              _bierman_update_body(_nx, _x, _up, _dp, f, v, _dr[i], _y[i], \
                                   1.0, 1.0, _l));
 #   undef v /*Don't need v any more*/
-#   undef f
 
     return status;
 }
@@ -521,19 +520,16 @@ yaflStatusEn yafl_ekf_joseph_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
     yaflStatusEn status = YAFL_ST_OK;
     yaflFloat s = 0.0;
     yaflFloat  * f;
-    yaflFloat  * h;
+    yaflFloat  * k;
 
     YAFL_SCALAR_UPDATE_ARGS_CHECKS();
     YAFL_EKF_JOSEPH_SELF_INTERNALS_CHECKS();
 
-#   define v _d
-    f = v + _nx;
-    h = _hy + _nx * i;
 
-    /* f = h.dot(Up) */
-    YAFL_TRY(status, yafl_math_set_vtu(_nx, f, h, _up));
+    f = _hy + _nx * i; /* Hy == Md.dot(H.dot(Up)) */
 
     /* v = f.dot(Dp).T = Dp.dot(f.T).T */
+#   define v _d
     YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
 #   define r _dr[i]
@@ -542,11 +538,10 @@ yaflStatusEn yafl_ekf_joseph_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
     s += r;
 
     /*K = Up.dot(v/s) = Up.dot(v)/s*/
-#   define K h /*Don't need h any more, use it to store K*/
+    k = v + _nx;
     YAFL_TRY(status, \
-             _joseph_update_body(_nx, _x, _up, _dp, f, v, K, _w, _y[i], r, \
+             _joseph_update_body(_nx, _x, _up, _dp, f, v, k, _w, _y[i], r, \
                                  s, 1.0, 1.0, _l));
-#   undef K /*Don't need K any more*/
 #   undef r
 #   undef v
 
@@ -610,21 +605,17 @@ yaflStatusEn yafl_ekf_adaptive_bierman_update_scalar(yaflKalmanBaseSt * self, \
     yaflStatusEn status = YAFL_ST_OK;
     yaflFloat ac = 1.0;
     yaflFloat nu = 0.0;
-    yaflFloat * h;
+    yaflFloat * f;
 
     YAFL_SCALAR_UPDATE_ARGS_CHECKS();
     YAFL_EKF_BIERMAN_SELF_INTERNALS_CHECKS();
 
     nu = _y[i];
-    h = _hy + _nx * i;
 
-    /* f = h.dot(Up) */
-#   define f _d
-    //f = self->D;
-    YAFL_TRY(status, yafl_math_set_vtu(_nx, f, h, _up));
+    f = _hy + _nx * i; /* Hy == Md.dot(H.dot(Up)) */
 
     /* v = f.dot(Dp).T = Dp.dot(f.T).T */
-#   define v _hy /*Don't need h any more, use it to store v*/
+#   define v _d
     YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
 #   define r _dr[i]
@@ -636,7 +627,6 @@ yaflStatusEn yafl_ekf_adaptive_bierman_update_scalar(yaflKalmanBaseSt * self, \
              _bierman_update_body(_nx, _x, _up, _dp, f, v, r, nu, ac, 1.0, _l));
 #   undef r
 #   undef v /*Don't need v any more*/
-#   undef f
 
     return status;
 }
@@ -651,23 +641,18 @@ yaflStatusEn \
     yaflFloat s  = 1.0;
     yaflFloat ac = 1.0;
     yaflFloat nu = 0.0;
-    yaflFloat * h;
-    yaflFloat * f;
+    yaflFloat  * f;
+    yaflFloat  * k;
 
     YAFL_SCALAR_UPDATE_ARGS_CHECKS();
     YAFL_EKF_JOSEPH_SELF_INTERNALS_CHECKS();
 
-    h = _hy + _nx * i;
-
-#   define v _d
-    f = v + _nx;
-
     nu = _y[i];
 
-    /* f = h.dot(Up) */
-    YAFL_TRY(status, yafl_math_set_vtu(_nx, f, h, _up));
+    f = _hy + _nx * i; /* Hy == Md.dot(H.dot(Up)) */
 
     /* v = f.dot(Dp).T = Dp.dot(f.T).T */
+#   define v _d
     YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
 #   define r _dr[i]
@@ -676,120 +661,13 @@ yaflStatusEn \
                                   ((yaflEKFAdaptiveSt *)self)->chi2));
 
     /* K = Up.dot(v * ac / s) = Up.dot(v) * (ac / s) */
-#   define K h /*Don't need h any more, use it to store K*/
+    k = v + _nx;
     YAFL_TRY(status, \
-             _joseph_update_body(_nx, _x, _up, _dp, f, v, K, _w, nu, r, s, \
+             _joseph_update_body(_nx, _x, _up, _dp, f, v, k, _w, nu, r, s, \
                                  ac, 1.0, _l));
-#   undef K /*Don't need K any more*/
 #   undef r
 #   undef v
 
-    return status;
-}
-
-/*=============================================================================
-                                 WARNING!!!
-
-             DO NOT USE THIS variant of Adaptive Joseph filter !!!
-
-    It was implemented to show some flaws of the corresponding algorithm!
-=============================================================================*/
-yaflStatusEn \
-    yafl_ekf_do_not_use_this_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
-{
-    yaflStatusEn status = YAFL_ST_OK;
-    yaflFloat c = 0.0;
-    yaflFloat s = 0.0;
-    yaflInt nx;
-    yaflInt nx1;
-    yaflFloat * d;
-    yaflFloat * u;
-    yaflFloat * h;
-    yaflFloat * f;
-    yaflFloat * v;
-    yaflFloat * w;
-    yaflFloat nu;
-    yaflFloat r;
-    yaflFloat ac;
-
-    YAFL_SCALAR_UPDATE_ARGS_CHECKS();
-
-    nx = _nx;
-    YAFL_EKF_JOSEPH_SELF_INTERNALS_CHECKS();
-
-    nx1 = nx + 1;
-
-    d = _dp;
-    u = _up;
-
-    h = _hy + nx * i;
-
-    v = _d;
-    f = v + nx;
-
-    w = _w;
-
-    nu = _y[i];
-    r  = _dr[i];
-
-    /* f = h.dot(Up) */
-    YAFL_TRY(status, yafl_math_set_vtu(nx, f, h, u));
-
-    /* v = f.dot(Dp).T = Dp.dot(f.T).T */
-    YAFL_TRY(status, YAFL_MATH_SET_DV(nx, v, d, f));
-
-    /* s = r + f.dot(v)*/
-    YAFL_TRY(status, yafl_math_vtv(nx, &c, f, v));
-    s = c + r;
-
-    /* Divergence test */
-    ac = (nu * (nu / (((yaflEKFAdaptiveSt *)self)->chi2))) - s;
-    if (ac > 0.0)
-    {
-        /*Adaptive correction with no limitations approach*/
-        YAFL_TRY(status, yafl_math_set_uv(nx, f, u, v));
-        YAFL_TRY(status, yafl_math_udu_up(nx, u, d, (ac / c) / c, f));
-
-        /*Recompute f,v,s*/
-        /* f = h.dot(Up) */
-        YAFL_TRY(status, yafl_math_set_vtu(nx, f, h, u));
-
-        /* v = f.dot(Dp).T = Dp.dot(f.T).T */
-        YAFL_TRY(status, YAFL_MATH_SET_DV(nx, v, d, f));
-
-        /* s = r + f.dot(v)*/
-        YAFL_TRY(status, yafl_math_vtv(nx, &c, f, v));
-        s = c + r;
-    }
-
-    /* K = Up.dot(v * ac / s) = Up.dot(v) * (ac / s) */
-#define K h /*Don't need h any more, use it to store K*/
-#define D v
-    YAFL_TRY(status, yafl_math_set_uv(nx, K, u, v));
-    YAFL_TRY(status, yafl_math_set_vrn(nx, K, K, s)); /*May be used in place*/
-
-    /*Set W and D*/
-    YAFL_TRY(status, yafl_math_bset_vvt(nx1, w, nx, K, f));
-    YAFL_TRY(status, yafl_math_bsub_u(nx1, w, nx, u));
-
-    /* Now w is (Kf - Up|***) */
-    YAFL_TRY(status, YAFL_MATH_BSET_V(nx1, 0, nx, w, nx, K));
-    /* Now w is (Kf - Up|K) */
-
-    /* D = concatenate([Dp, np.array([r])]) */
-    memcpy((void *)D, (void *)d, nx * sizeof(yaflFloat));
-    D[nx] = r;
-
-    /* Up, Dp = MWGSU(W, D)*/
-    YAFL_TRY(status, yafl_math_mwgsu(nx, nx1, u, d, w, D));
-
-    /*Compute log likelihood*/
-    *self->l += nu * (nu / s) + YAFL_LOG(s);
-
-    /* self.x += K * nu */
-    YAFL_TRY(status, yafl_math_add_vxn(nx, _x, K, nu));
-#undef D /*Don't need D any more*/
-#undef K /*Don't need K any more*/
     return status;
 }
 
@@ -854,7 +732,7 @@ yaflStatusEn \
     yaflFloat gdot = 1.0;
     yaflFloat nu   = 0.0;
     yaflFloat r;
-    yaflFloat * h;
+    yaflFloat * f;
 
     YAFL_SCALAR_UPDATE_ARGS_CHECKS();
     YAFL_EKF_BIERMAN_SELF_INTERNALS_CHECKS();
@@ -864,13 +742,9 @@ yaflStatusEn \
 
     YAFL_TRY(status, YAFL_EKF_SCALAR_ROBUSTIFY(self, &gdot, &nu, r, i));
 
-    h = _hy + _nx * i;
-    /* f = h.dot(Up) */
-#   define f _d
-    YAFL_TRY(status, yafl_math_set_vtu(_nx, f, h, _up));
+    f = _hy + _nx * i; /* Hy == Md.dot(H.dot(Up)) */
 
-    /* v = f.dot(Dp).T = Dp.dot(f.T).T */
-#   define v h /*Don't need h any more, use it to store v*/
+#   define v _d
     YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
     YAFL_TRY(status, \
@@ -893,8 +767,8 @@ yaflStatusEn \
     yaflFloat s    = 0.0;
     yaflFloat nu   = 0.0;
     yaflFloat r;
-    yaflFloat * h;
     yaflFloat * f;
+    yaflFloat * k;
 
     YAFL_SCALAR_UPDATE_ARGS_CHECKS();
     YAFL_EKF_JOSEPH_SELF_INTERNALS_CHECKS();
@@ -904,14 +778,10 @@ yaflStatusEn \
 
     YAFL_TRY(status, YAFL_EKF_SCALAR_ROBUSTIFY(self, &gdot, &nu, r, i));
 
-    h = _hy + _nx * i;
-#   define v _d
-    f = v + _nx;
-
-    /* f = h.dot(Up) */
-    YAFL_TRY(status, yafl_math_set_vtu(_nx, f, h, _up));
+    f = _hy + _nx * i; /* Hy == Md.dot(H.dot(Up)) */
 
     /* v = f.dot(Dp).T = Dp.dot(f.T).T */
+#   define v _d
     YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
     /* s = r + gdot * f.dot(v)*/
@@ -919,11 +789,10 @@ yaflStatusEn \
     s = r + gdot * s;
 
     /*K = Up.dot(v/s) = Up.dot(v)/s*/
-#   define K h /*Don't need h any more, use it to store K*/
+    k = v + _nx;
     YAFL_TRY(status, \
-             _joseph_update_body(_nx, _x, _up, _dp, f, v, K, _w, nu, r, s, \
+             _joseph_update_body(_nx, _x, _up, _dp, f, v, k, _w, nu, r, s, \
                                  1.0, gdot, _l));
-#   undef K  /*Don't need K any more*/
 #   undef v  /*Don't need v any more*/
     return status;
 }
@@ -940,7 +809,7 @@ yaflStatusEn \
     yaflFloat ac   = 1.0;
     yaflFloat nu   = 0.0;
     yaflFloat r;
-    yaflFloat * h;
+    yaflFloat * f;
 
     YAFL_SCALAR_UPDATE_ARGS_CHECKS();
     YAFL_EKF_BIERMAN_SELF_INTERNALS_CHECKS();
@@ -950,14 +819,10 @@ yaflStatusEn \
 
     YAFL_TRY(status, YAFL_EKF_SCALAR_ROBUSTIFY(self, &gdot, &nu, r, i));
 
-    h = _hy + _nx * i;
-
-    /* f = h.dot(Up) */
-#   define f _d
-    YAFL_TRY(status, yafl_math_set_vtu(_nx, f, h, _up));
+    f = _hy + _nx * i; /* Hy == Md.dot(H.dot(Up)) */
 
     /* v = f.dot(Dp).T = Dp.dot(f.T).T */
-#   define v h /*Don't need h any more, use it to store v*/
+#   define v _d
     YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
     YAFL_TRY(status, \
@@ -967,7 +832,6 @@ yaflStatusEn \
     YAFL_TRY(status, _bierman_update_body(_nx, _x, _up, _dp, f, v, r, nu, \
                                           ac, gdot, _l));
 #   undef v  /*Don't need v any more*/
-#   undef f
 
     return status;
 }
@@ -983,8 +847,8 @@ yaflStatusEn \
     yaflFloat gdot = 1.0;
     yaflFloat   ac = 1.0;
     yaflFloat    s = 0.0;
-    yaflFloat * h;
     yaflFloat * f;
+    yaflFloat * k;
     yaflFloat r;
     yaflFloat nu;
 
@@ -996,14 +860,10 @@ yaflStatusEn \
 
     YAFL_TRY(status, YAFL_EKF_SCALAR_ROBUSTIFY(self, &gdot, &nu, r, i));
 
-    h = _hy + _nx * i;
-#   define v _d
-    f = v + _nx;
-
-    /* f = h.dot(Up) */
-    YAFL_TRY(status, yafl_math_set_vtu(_nx, f, h, _up));
+    f = _hy + _nx * i; /* Hy == Md.dot(H.dot(Up)) */
 
     /* v = f.dot(Dp).T = Dp.dot(f.T).T */
+#   define v _d
     YAFL_TRY(status, YAFL_MATH_SET_DV(_nx, v, _dp, f));
 
     YAFL_TRY(status, \
@@ -1011,11 +871,10 @@ yaflStatusEn \
                                   ((yaflEKFAdaptiveRobustSt *)self)->chi2));
 
     /* K = Up.dot(v * ac / s) = Up.dot(v) * (ac / s) */
-#   define K h /*Don't need h any more, use it to store K*/
+    k = v + _nx;
     YAFL_TRY(status, \
-             _joseph_update_body(_nx, _x, _up, _dp, f, v, K, _w, nu, r, s, \
+             _joseph_update_body(_nx, _x, _up, _dp, f, v, k, _w, nu, r, s, \
                                  ac, gdot, _l));
-#   undef K  /*Don't need K any more*/
 #   undef v
 
     return status;
