@@ -429,6 +429,9 @@ struct _yaflUKFBaseSt {
     yaflFloat * Sz;  /* Measurement */
     yaflFloat * Pzx; /* Pzx cross covariance matrix */
 
+    yaflFloat * Sh;  /* Scratchpad for prior H*Up */
+    yaflFloat * Sd;  /* Scratchpad for prior Dp   */
+
     yaflFloat * sigmas_x; /* State sigma points       */
     yaflFloat * sigmas_z; /* Measurement sigma points */
     yaflFloat * wm;       /* Weights for mean calculations       */
@@ -445,8 +448,9 @@ Warning: sigmas_x and _sigmas_z aren't defined in this mixin, see
     yaflFloat zp[nz];                       \
     yaflFloat Sx[nx];                       \
     yaflFloat Sz[nz];                       \
-    yaflFloat Pzx[nz * nx]
-
+    yaflFloat Pzx[nz * nx];                 \
+    yaflFloat Sh[nz * nx];                  \
+    yaflFloat Sd[nx]
 
 /*---------------------------------------------------------------------------*/
 /*
@@ -490,6 +494,9 @@ WARNING:
     .Sx  = _mem.Sx,                                                           \
     .Sz  = _mem.Sz,                                                           \
     .Pzx = _mem.Pzx,                                                          \
+                                                                              \
+    .Sh  = _mem.Sh,                                                           \
+    .Sd  = _mem.Sd,                                                           \
                                                                               \
     .sigmas_x  = _mem.pool.sigmas.x,                                          \
     .sigmas_z  = _mem.pool.sigmas.z,                                          \
