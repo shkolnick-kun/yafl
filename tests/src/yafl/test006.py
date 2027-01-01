@@ -22,7 +22,7 @@ import numpy as np
 from ab_tests import *
 from case1    import *
 
-from yaflpy import RobustJoseph           as A
+from yaflpy import RobustBierman          as A
 from yaflpy import UnscentedRobustBierman as B
 
 #------------------------------------------------------------------------------

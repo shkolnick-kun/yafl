@@ -945,6 +945,8 @@ yaflStatusEn \
 #define _unx  (_kalman_self->Nx)
 #define _unz  (_kalman_self->Nz)
 
+#define _urff (_kalman_self->rff)
+
 /*UKF stuff*/
 #define _ush       (self->Sh)
 #define _usd       (self->Sd)
@@ -1344,11 +1346,11 @@ yaflStatusEn yafl_ukf_base_update(yaflUKFBaseSt * self, yaflFloat * z, \
         yaflFloat * h;
         h = _pzx + nx * i;
         YAFL_TRY(status, yafl_math_ruv(nx, h, _uup));
-        /* h = H[i].dot(Up.dot(Dp)) */
+        /* h = (H.dot(Up.dot(Dp)))[i] */
     }
 
     /*Save prior H*Up and Dp for R update (if needed)*/
-    if (_kalman_self->rff > 0.0)
+    if ((_urff > 0.0) && (_urff < 1.0))
     {
         YAFL_CHECK(_ush, YAFL_ST_INV_ARG_1);
         YAFL_CHECK(_usd, YAFL_ST_INV_ARG_1);
@@ -1382,7 +1384,7 @@ yaflStatusEn yafl_ukf_base_update(yaflUKFBaseSt * self, yaflFloat * z, \
     YAFL_TRY(status, _yafl_ukf_compute_residual(self, z));
 
     /*Update R if needed! (after scalar updates, like EKF)*/
-    if (_kalman_self->rff > 0.0)
+    if ((_urff > 0.0) && (_urff < 1.0))
     {
         yaflStatusEn status_r = status; /*For quiet regularization*/
         yaflFloat * d;
@@ -1404,10 +1406,8 @@ yaflStatusEn yafl_ukf_base_update(yaflUKFBaseSt * self, yaflFloat * z, \
         /*Start R update*/
         YAFL_TRY(status_r, yafl_math_bset_m(nx + nz, w, nz, nx, _ush));
         /*Now W = (HUp|***) */
-        YAFL_TRY(status_r, \
-                 _yafl_r_update(nx, nz, _kalman_self->rff, _usd, \
-                                _uur, _udr, w, d, _uy));
-        /*Updated R, now _uy may be spoiled*/
+        YAFL_TRY(status_r, _yafl_r_update(nx, nz, _urff, _usd, _uur, \
+                                          _udr, w, d, _uy));
     }
 
     /*R update call back*/
@@ -1450,10 +1450,11 @@ yaflStatusEn yafl_ukf_bierman_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
     nx = _nx;
     YAFL_UKF_BIERMAN_SELF_INTERNALS_CHECKS();
 
-    v = _upzx + nx * i;/*v = Md*H[i]*Up*Dp is stored in v*/
+    /*v = (H.dot(Up.dot(Dp)))[i]*/
+    v = _upzx + nx * i;
 
+    /* f = v.dot(inv(Dp)) = (H.dot(Up))[i] */
 #   define f _usx
-    /* f = v.dot(inv(Dp)) = Md*H[i]*Up */
     YAFL_TRY(status, YAFL_MATH_SET_RDV(nx, f, _dp, v));
 
     YAFL_TRY(status, \
@@ -1479,10 +1480,11 @@ yaflStatusEn yafl_ukf_adaptive_bierman_update_scalar(yaflKalmanBaseSt * self, ya
     nx = _nx;
     YAFL_UKF_BIERMAN_SELF_INTERNALS_CHECKS();
 
-    v = _upzx + nx * i;/*v = Md*H[i]*Up*Dp is stored in v*/
+    /*v = (H.dot(Up.dot(Dp)))[i]*/
+    v = _upzx + nx * i;
 
+    /* f = v.dot(inv(Dp)) = (H.dot(Up))[i] */
 #   define f _usx
-    /* f = v.dot(inv(Dp)) = Md*H[i]*Up */
     YAFL_TRY(status, YAFL_MATH_SET_RDV(nx, f, _dp, v));
 
     nu = self->y[i];
@@ -1527,10 +1529,11 @@ yaflStatusEn yafl_ukf_robust_bierman_update_scalar(yaflKalmanBaseSt * self, \
 
     YAFL_TRY(status, YAFL_UKF_SCALAR_ROBUSTIFY(self, &gdot, &nu, r, i));
 
-    v = _upzx + nx * i;/*v = Md*H[i]*Up*Dp is stored in v*/
+    /*v = (H.dot(Up.dot(Dp)))[i]*/
+    v = _upzx + nx * i;
 
+    /* f = v.dot(inv(Dp)) = (H.dot(Up))[i] */
 #   define f _usx
-    /* f = v.dot(inv(Dp)) = Md*H[i]*Up */
     YAFL_TRY(status, YAFL_MATH_SET_RDV(nx, f, _dp, v));
 
     YAFL_TRY(status, \
@@ -1565,10 +1568,11 @@ yaflStatusEn \
 
     YAFL_TRY(status, YAFL_UKF_SCALAR_ROBUSTIFY(self, &gdot, &nu, r, i));
 
-    v = _upzx + nx * i;/*v = Md*H[i]*Up*Dp is stored in v*/
+    /*v = (H.dot(Up.dot(Dp)))[i]*/
+    v = _upzx + nx * i;
 
+    /* f = v.dot(inv(Dp)) = (H.dot(Up))[i] */
 #   define f _usx
-    /* f = v.dot(inv(Dp)) = Md*H[i]*Up */
     YAFL_TRY(status, YAFL_MATH_SET_RDV(nx, f, _dp, v));
 
     YAFL_TRY(status, \
@@ -2145,6 +2149,8 @@ const yaflUKFSigmaMethodsSt yafl_ukf_julier_spm =
 
 #undef _unx
 #undef _unz
+
+#undef _urff
 
 #undef _ush
 #undef _usd

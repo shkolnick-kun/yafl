@@ -22,7 +22,7 @@ import numpy as np
 from ab_tests import *
 from case1    import *
 
-from yaflpy import Joseph           as A
+from yaflpy import Bierman          as A
 from yaflpy import UnscentedBierman as B
 
 #------------------------------------------------------------------------------

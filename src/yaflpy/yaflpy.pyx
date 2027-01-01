@@ -341,6 +341,9 @@ cdef extern from "yafl.c":
         yaflFloat * Sz
         yaflFloat * Pzx
 
+        yaflFloat * Sh
+        yaflFloat * Sd
+
         yaflFloat * sigmas_x
         yaflFloat * sigmas_z
         yaflFloat * wm
@@ -406,7 +409,7 @@ cdef extern from "yafl.c":
         yaflUKFSt base
         yaflFloat chi2
 
-    yaflStatusEn yafl_ukf_adaptive_update(yaflUKFBaseSt * self, yaflFloat * z)
+    cdef yaflStatusEn yafl_ukf_adaptive_update(yaflUKFBaseSt * self, yaflFloat * z)
 
     #==========================================================================
     #                  Van der Merwe sigma point generator
@@ -3183,6 +3186,8 @@ cdef class yaflUnscentedBase(yaflKalmanBase):
     cdef yaflFloat [::1]    v_Sx
     cdef yaflFloat [::1]    v_Sz
     cdef yaflFloat [:, ::1] v_Pzx
+    cdef yaflFloat [:, ::1] v_Sh
+    cdef yaflFloat [::1]    v_Sd
 
     cdef yaflFloat [::1]    v_sigmas_x
     cdef yaflFloat [:, ::1] v_sigmas_z
@@ -3195,6 +3200,8 @@ cdef class yaflUnscentedBase(yaflKalmanBase):
     cdef np.ndarray  _Sx
     cdef np.ndarray  _Sz
     cdef np.ndarray  _Pzx
+    cdef np.ndarray  _Sh
+    cdef np.ndarray  _Sd
 
     cdef np.ndarray  _sigmas_x
     cdef np.ndarray  _sigmas_z
@@ -3285,6 +3292,14 @@ cdef class yaflUnscentedBase(yaflKalmanBase):
         self._Pzx  = np.zeros((dim_z, dim_x), dtype=NP_DTYPE)
         self.v_Pzx = self._Pzx
         self.c_self.base.ukf.Pzx = &self.v_Pzx[0, 0]
+
+        self._Sh  = np.zeros((dim_z, dim_x), dtype=NP_DTYPE)
+        self.v_Sh = self._Sh
+        self.c_self.base.ukf.Sh = &self.v_Sh[0, 0]
+
+        self._Sd  = np.ones((dim_x,), dtype=NP_DTYPE)
+        self.v_Sd = self._Sd
+        self.c_self.base.ukf.Sd = &self.v_Sd[0]
 
         self._Sx  = np.zeros((dim_x,), dtype=NP_DTYPE)
         self.v_Sx = self._Sx

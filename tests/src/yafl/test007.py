@@ -22,7 +22,7 @@ import numpy as np
 from ab_tests import *
 from case1    import *
 
-from yaflpy import AdaptiveJoseph           as A
+from yaflpy import AdaptiveBierman          as A
 from yaflpy import UnscentedAdaptiveBierman as B
 
 #------------------------------------------------------------------------------
