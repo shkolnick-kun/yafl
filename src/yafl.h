@@ -405,13 +405,13 @@ typedef struct _yaflUKFSigmaSt {
 
 /*---------------------------------------------------------------------------*/
 /* Computes sigma points weights */
-typedef yaflStatusEn (* yaflUKFSigmaGenWeigthsP)(yaflUKFBaseSt *);
+typedef yaflStatusEn (* yaflUKFSigmaGenWeightsP)(yaflUKFBaseSt *);
 
 /* Generates sigma points */
 typedef yaflStatusEn (* yaflUKFSigmaGenSigmasP)(yaflUKFBaseSt *);
 
 typedef struct _yaflUKFSigmaMethodsSt {
-    yaflUKFSigmaGenWeigthsP   wf; /* Weight function                */
+    yaflUKFSigmaGenWeightsP   wf; /* Weight function                */
     yaflUKFSigmaGenSigmasP  spgf; /* Sigma point generator function */
 } yaflUKFSigmaMethodsSt;
 

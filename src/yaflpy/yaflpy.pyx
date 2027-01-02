@@ -318,11 +318,11 @@ cdef extern from "yafl.c":
         yaflUKFSigmaAddP addf
 
     #--------------------------------------------------------------------------
-    ctypedef yaflStatusEn (* yaflUKFSigmaGenWeigthsP)(yaflUKFBaseSt *)
+    ctypedef yaflStatusEn (* yaflUKFSigmaGenWeightsP)(yaflUKFBaseSt *)
     ctypedef yaflStatusEn (* yaflUKFSigmaGenSigmasP)(yaflUKFBaseSt *)
 
     ctypedef struct yaflUKFSigmaMethodsSt:
-        yaflUKFSigmaGenWeigthsP   wf
+        yaflUKFSigmaGenWeightsP   wf
         yaflUKFSigmaGenSigmasP  spgf
 
     #--------------------------------------------------------------------------
