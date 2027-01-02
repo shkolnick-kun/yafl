@@ -421,6 +421,27 @@ yaflStatusEn yafl_ekf_bierman_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
 /*=============================================================================
                                 Joseph filter
 =============================================================================*/
+/*
+Joseph scalar update body.
+
+Memory requirements for arguments:
+
+  x   - nx          floats, state vector (in/out).
+  u   - nx*(nx-1)/2 floats, upper triangular part of Up (in/out).
+  d   - nx          floats, diagonal part of Dp (in/out).
+  f   - nx          floats, decorrelated H*Up row (in, may be modified in place).
+  v   - (nx + 1)    floats, working vector (in/out), see note.
+  k   - nx          floats, gain vector (out).
+  w   - nx*(nx+1)   floats, MWGS scratchpad matrix (in/out).
+  l   - 1           float , log-likelihood accumulator (in/out).
+
+  Note: v and the MWGS diagonal extension (D[nx]) share the same buffer,
+        so v must provide at least (nx+1) floats.
+
+  All argument buffers must be non-overlapping:
+    - x, u, d, f, v, k, w, l must not alias each other
+      (except as explicitly noted for v and D[nx]).
+*/
 static inline yaflStatusEn \
     _joseph_update_body(yaflInt nx,    yaflFloat * x, yaflFloat * u, \
                         yaflFloat * d, yaflFloat * f, yaflFloat * v, \
@@ -507,7 +528,7 @@ yaflStatusEn yafl_ekf_joseph_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
     YAFL_EKF_JOSEPH_SELF_INTERNALS_CHECKS();
 
 #   define v _d
-    f = v + _nx;
+    f = v + _nx + 1; /*Plus one reserve for D expansion.*/
     h = _hy + _nx * i;
 
     /* f = h.dot(Up) */
@@ -646,7 +667,7 @@ yaflStatusEn \
     h = _hy + _nx * i;
 
 #   define v _d
-    f = v + _nx;
+    f = v + _nx + 1; /*Plus one reserve for D expansion.*/
 
     nu = _y[i];
 
@@ -898,7 +919,7 @@ yaflStatusEn \
 
     h = _hy + _nx * i;
 #   define v _d
-    f = v + _nx;
+    f = v + _nx + 1; /*Plus one reserve for D expansion.*/
 
     /* f = h.dot(Up) */
     YAFL_TRY(status, yafl_math_set_vtu(_nx, f, h, _up));
@@ -996,7 +1017,7 @@ yaflStatusEn \
 
     h = _hy + _nx * i;
 #   define v _d
-    f = v + _nx;
+    f = v + _nx + 1; /*Plus one reserve for D expansion.*/
 
     /* f = h.dot(Up) */
     YAFL_TRY(status, yafl_math_set_vtu(_nx, f, h, _up));
@@ -2402,6 +2423,16 @@ yaflStatusEn yafl_imm_predict(yaflIMMCBSt * self)
     szu = nu * sizeof(yaflFloat);
 
     YAFL_TRY(status, yafl_math_set_vtm(nb, nb, self->cbar, self->mu, self->M));
+
+    for (i = 0; i < nb; i++)
+    {
+        if (self->cbar[i] < YAFL_EPS)
+        {
+            self->cbar[i] = YAFL_EPS;
+            status       |= YAFL_ST_MSK_REGULARIZED;
+        }
+    }
+
     for (j = 0; j < nb; j++)
     {
         yaflInt nbj = nb * j;
@@ -2556,13 +2587,20 @@ yaflStatusEn yafl_imm_update(yaflIMMCBSt * self, yaflFloat * z)
         yaflFloat li = YAFL_EXP(*self->bank[i].filter->l);
         if (li < YAFL_EPS)
         {
-            li = YAFL_EPS;
+            li      = YAFL_EPS;
             status |= YAFL_ST_MSK_REGULARIZED;
         }
 
         self->mu[i] = self->cbar[i] * li;
         s += self->mu[i];
     }
+
+    if (s < YAFL_EPS)
+    {
+        s       = YAFL_EPS;
+        status |= YAFL_ST_MSK_REGULARIZED;
+    }
+
     /*Finalize mode probabilities*/
     for (i = 0; i < nb; i++)
     {

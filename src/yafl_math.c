@@ -964,6 +964,7 @@ yaflStatusEn yafl_math_udu_up(yaflInt sz, yaflFloat *res_u, yaflFloat *res_d, ya
 
         pj = v[j];
         res_dj = dj + alpha * pj * pj;
+
         if (res_dj < YAFL_EPS)
         {
             res_dj  = YAFL_EPS;
@@ -1012,6 +1013,13 @@ yaflStatusEn yafl_math_udu_down(yaflInt sz, yaflFloat *res_u, yaflFloat *res_d, 
 
     /*Compute alpha0*/
     pj = v[0];
+
+    if (res_d[0] < YAFL_EPS)
+    {
+        res_d[0] = YAFL_EPS;
+        status  |= YAFL_ST_MSK_REGULARIZED;
+    }
+
     dj = pj * pj / res_d[0];
     for (j = 1; j < sz; j++)
     {
@@ -1046,6 +1054,13 @@ yaflStatusEn yafl_math_udu_down(yaflInt sz, yaflFloat *res_u, yaflFloat *res_d, 
         pj = v[j]; /*We don't need to do v[j] = pj; as it was done in #L774*/
 
         res_dj = dj * dj / (dj + alpha * pj * pj);
+
+        if (res_dj < YAFL_EPS)
+        {
+            res_dj  = YAFL_EPS;
+            status |= YAFL_ST_MSK_REGULARIZED;
+        }
+
         /*No need to check dj or res_d[j] as it was set big enough in #L783*/
         betaj = alpha * pj / dj; /*Sign "-" will be used in #L825*/
 
