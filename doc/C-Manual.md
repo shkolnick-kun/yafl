@@ -639,7 +639,7 @@ YAFL_EKF_ADAPTIVE_INITIALIZER(fx, jfx, hx, jhx, zrf, nx, nz, rff, qff, chi2, mem
 As you can see it takes the same parameter list as `YAFL_EKF_BASE_INITIALIZER`. the `chi2` field is set to `scipy.stats.chi2.ppf(0.999, 1)`
 
 Predict macros are:
-* `YAFL_EKF_ADAPTIVE_BIERAMN_PREDICT(self)` for Bierman filter
+* `YAFL_EKF_ADAPTIVE_BIERMAN_PREDICT(self)` for Bierman filter
 * `YAFL_EKF_ADAPTIVE_JOSEPH_PREDICT(self)` for Joseph sequential UD-factorized filter
 
 Where `self` is a pointer to a filter.
@@ -648,7 +648,7 @@ These macros call `yaflStatusEn _yafl_ada_ekf_predict_wrapper(yaflEKFAdaptiveSt 
 
 The example of filter predict call is:
 ```C
-    status = YAFL_EKF_ADAPTIVE_BIERAMN_PREDICT(&kf);
+    status = YAFL_EKF_ADAPTIVE_BIERMAN_PREDICT(&kf);
 ```
 
 Update functions are:
@@ -754,7 +754,7 @@ yaflEKFRobustSt kf = YAFL_EKF_ROBUST_INITIALIZER(fx, jfx, hx, jhx, zrf, psi, psi
 ```
 
 Predict macros are:
-* `YAFL_EKF_ROBUST_BIERAMN_PREDICT(self)` for Bierman filter
+* `YAFL_EKF_ROBUST_BIERMAN_PREDICT(self)` for Bierman filter
 * `YAFL_EKF_ROBUST_JOSEPH_PREDICT(self)` for Joseph sequential UD-factorized filter
 
 Where `self` is a pointer to a filter.
@@ -763,7 +763,7 @@ These macros call `yaflStatusEn _yafl_rob_ekf_predict_wrapper(yaflEKFRobustSt * 
 
 The example of filter predict call is:
 ```C
-    status = YAFL_EKF_ROBUST_BIERAMN_PREDICT(&kf);
+    status = YAFL_EKF_ROBUST_BIERMAN_PREDICT(&kf);
 ```
 
 Update functions are:
@@ -799,7 +799,7 @@ YAFL_EKF_ADAPTIVE_ROBUST_INITIALIZER(fx, jfx, hx, jhx, zrf, g, gdot, nx, nz, rff
 As you can see it takes the same parameter list as `YAFL_EKF_ROBUST_INITIALIZER`. the `chi2` field is set to `scipy.stats.chi2.ppf(0.997, 1)`
 
 Predict macros are:
-* `YAFL_EKF_ADAPTIVE_ROBUST_BIERAMN_PREDICT(self)` for Bierman filter
+* `YAFL_EKF_ADAPTIVE_ROBUST_BIERMAN_PREDICT(self)` for Bierman filter
 * `YAFL_EKF_ADAPTIVE_ROBUST_JOSEPH_PREDICT(self)` for Joseph sequential UD-factorized filter
 
 Where `self` is a pointer to a filter.
@@ -808,7 +808,7 @@ These macros call `yaflStatusEn _yafl_ada_rob_predict_wrapper(yaflEKFAdaptiveRob
 
 The example of filter predict call is:
 ```C
-    status = YAFL_EKF_ADAPTIVE_ROBUST_BIERAMN_PREDICT(&kf);
+    status = YAFL_EKF_ADAPTIVE_ROBUST_BIERMAN_PREDICT(&kf);
 ```
 
 Update functions are:
@@ -1188,7 +1188,7 @@ while (some_condition)
 
 #### Adaptive Bierman UKF
 
-The type of **Adaptive Bierman UKF** control blocks is `yaflUKFAdaptivedSt`. The basic type for `yaflUKFAdaptivedSt` is `yaflUKFBaseSt`.
+The type of **Adaptive Bierman UKF** control blocks is `yaflUKFAdaptiveSt`. The basic type for `yaflUKFAdaptiveSt` is `yaflUKFBaseSt`.
 
 The memory mixin used is `YAFL_UKF_BASE_MEMORY_MIXIN` which is similar to other memory mixins in YAFL.
 
@@ -1274,7 +1274,7 @@ The filter bootstap initialization and run are simmilar to **Bierman UKF**.
 
 The filter does not use recusions simmilar to sequential filters.
 
-The type of **UD-factorized adaptive UKF** control blocks is `yaflUKFFullAdapiveSt`. The basic type for `yaflUKFFullAdapiveSt` is `yaflUKFSt`.
+The type of **UD-factorized adaptive UKF** control blocks is `yaflUKFFullAdaptiveSt`. The basic type for `yaflUKFFullAdaptiveSt` is `yaflUKFSt`.
 
 The memory mixin used is `YAFL_UKF_MEMORY_MIXIN` which is similar to other memory mixins in YAFL.
 

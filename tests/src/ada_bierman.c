@@ -175,7 +175,7 @@ int main (void)
     assert(mat.shape.dim.y == NZ);
     for (i=0; i<mat.shape.dim.x; i++)
     {
-        YAFL_EKF_ADAPTIVE_BIERAMN_PREDICT(&kf);
+        YAFL_EKF_ADAPTIVE_BIERMAN_PREDICT(&kf);
         yafl_ekf_adaptive_bierman_update(&kf, mat.data + NZ*i);
         mat.data[NZ*i + 0] = kf.base.base.x[0];
         mat.data[NZ*i + 1] = kf.base.base.x[1];
