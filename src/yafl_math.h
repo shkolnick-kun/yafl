@@ -242,9 +242,9 @@ yaflStatusEn yafl_math_bset_m(yaflInt nc, yaflFloat *res, yaflInt sr, yaflInt sc
 yaflStatusEn yafl_math_badd_m(yaflInt nc, yaflFloat *res, yaflInt sr, yaflInt sc, yaflFloat *a); /* res[:sr, :sc] += a       */
 yaflStatusEn yafl_math_bsub_m(yaflInt nc, yaflFloat *res, yaflInt sr, yaflInt sc, yaflFloat *a); /* res[:sr, :sc] -= a       */
 
-#define YAFL_MATH_BSET_M(nc, r, c, m, sr, sc, a) yafl_math_bset_u(YAFL_BLK(m,nc,r,c), sr, sc, a) /* m[r:r+sz, c:c+sz]  = a   */
-#define YAFL_MATH_BADD_M(nc, r, c, m, sr, sc, a) yafl_math_badd_u(YAFL_BLK(m,nc,r,c), sr, sc, a) /* m[r:r+sz, c:c+sz] += a   */
-#define YAFL_MATH_BSUB_M(nc, r, c, m, sr, sc, a) yafl_math_bsub_u(YAFL_BLK(m,nc,r,c), sr, sc, a) /* m[r:r+sz, c:c+sz] -= a   */
+#define YAFL_MATH_BSET_M(nc, r, c, m, sr, sc, a) yafl_math_bset_m(YAFL_BLK(m,nc,r,c), sr, sc, a) /* m[r:r+sz, c:c+sz]  = a   */
+#define YAFL_MATH_BADD_M(nc, r, c, m, sr, sc, a) yafl_math_badd_m(YAFL_BLK(m,nc,r,c), sr, sc, a) /* m[r:r+sz, c:c+sz] += a   */
+#define YAFL_MATH_BSUB_M(nc, r, c, m, sr, sc, a) yafl_math_bsub_m(YAFL_BLK(m,nc,r,c), sr, sc, a) /* m[r:r+sz, c:c+sz] -= a   */
 
 yaflStatusEn yafl_math_bset_u(yaflInt nc, yaflFloat *res, yaflInt sz, yaflFloat *u);      /* res[:sz, :sz]  = u       */
 yaflStatusEn yafl_math_badd_u(yaflInt nc, yaflFloat *res, yaflInt sz, yaflFloat *u);      /* res[:sz, :sz] += u       */
@@ -258,9 +258,9 @@ yaflStatusEn yafl_math_bset_ut(yaflInt nc, yaflFloat *res, yaflInt sz, yaflFloat
 yaflStatusEn yafl_math_badd_ut(yaflInt nc, yaflFloat *res, yaflInt sz, yaflFloat *u);     /* res[:sz, :sz] += u.T     */
 yaflStatusEn yafl_math_bsub_ut(yaflInt nc, yaflFloat *res, yaflInt sz, yaflFloat *u);     /* res[:sz, :sz] -= u.T     */
 
-#define YAFL_MATH_BSET_UT(nc, r, c, m, sz, u) yafl_math_bset_u(YAFL_BLK(m,nc,r,c), sz, u) /* m[r:r+sz, c:c+sz]  = u.T */
-#define YAFL_MATH_BADD_UT(nc, r, c, m, sz, u) yafl_math_badd_u(YAFL_BLK(m,nc,r,c), sz, u) /* m[r:r+sz, c:c+sz] += u.T */
-#define YAFL_MATH_BSUB_UT(nc, r, c, m, sz, u) yafl_math_bsub_u(YAFL_BLK(m,nc,r,c), sz, u) /* m[r:r+sz, c:c+sz] -= u.T */
+#define YAFL_MATH_BSET_UT(nc, r, c, m, sz, u) yafl_math_bset_ut(YAFL_BLK(m,nc,r,c), sz, u) /* m[r:r+sz, c:c+sz]  = u.T */
+#define YAFL_MATH_BADD_UT(nc, r, c, m, sz, u) yafl_math_badd_ut(YAFL_BLK(m,nc,r,c), sz, u) /* m[r:r+sz, c:c+sz] += u.T */
+#define YAFL_MATH_BSUB_UT(nc, r, c, m, sz, u) yafl_math_bsub_ut(YAFL_BLK(m,nc,r,c), sz, u) /* m[r:r+sz, c:c+sz] -= u.T */
 
 yaflStatusEn yafl_math_bset_v(yaflInt nc, yaflFloat *res, yaflInt sz, yaflFloat *v);      /* res[:sz, 0]  = v         */
 yaflStatusEn yafl_math_badd_v(yaflInt nc, yaflFloat *res, yaflInt sz, yaflFloat *v);      /* res[:sz, 0] += v         */

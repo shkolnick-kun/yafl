@@ -242,7 +242,7 @@ YAFL_EKF_UPDATE_IMPL(yafl_ekf_joseph_update, yaflEKFBaseSt)
 typedef struct {
     yaflEKFBaseSt base;
     yaflFloat chi2; /*Divergence test threshold (chi-squared criteria)*/
-} yaflEKFAdaptiveSt; /*Adaptive kKalman-Hinfinity filter structure*/
+} yaflEKFAdaptiveSt; /*Adaptive Kalman-Hinfinity filter structure*/
 
 /*---------------------------------------------------------------------------*/
 #define YAFL_EKF_ADAPTIVE_INITIALIZER(_f, _jf, _h, _jh, _zrf, _nx, _nz, \
@@ -263,7 +263,7 @@ YAFL_EKF_PREDICT_WRAPPER(_yafl_ada_ekf_predict_wrapper, yaflEKFAdaptiveSt)
 /*-----------------------------------------------------------------------------
                            Adaptive Bierman filter
 -----------------------------------------------------------------------------*/
-#define YAFL_EKF_ADAPTIVE_BIERAMN_PREDICT _yafl_ada_ekf_predict_wrapper
+#define YAFL_EKF_ADAPTIVE_BIERMAN_PREDICT _yafl_ada_ekf_predict_wrapper
 YAFL_EKF_UPDATE_IMPL(yafl_ekf_adaptive_bierman_update, yaflEKFAdaptiveSt)
 
 /*-----------------------------------------------------------------------------
@@ -324,7 +324,7 @@ YAFL_EKF_PREDICT_WRAPPER(_yafl_rob_ekf_predict_wrapper, yaflEKFRobustSt)
 /*-----------------------------------------------------------------------------
                            Robust Bierman filter
 -----------------------------------------------------------------------------*/
-#define YAFL_EKF_ROBUST_BIERAMN_PREDICT _yafl_rob_ekf_predict_wrapper
+#define YAFL_EKF_ROBUST_BIERMAN_PREDICT _yafl_rob_ekf_predict_wrapper
 YAFL_EKF_UPDATE_IMPL(yafl_ekf_robust_bierman_update, yaflEKFRobustSt)
 
 /*-----------------------------------------------------------------------------
@@ -360,7 +360,7 @@ YAFL_EKF_PREDICT_WRAPPER(_yafl_ada_rob_predict_wrapper, \
 /*-----------------------------------------------------------------------------
                            Adaptive Bierman filter
 -----------------------------------------------------------------------------*/
-#define YAFL_EKF_ADAPTIVE_ROBUST_BIERAMN_PREDICT _yafl_ada_rob_predict_wrapper
+#define YAFL_EKF_ADAPTIVE_ROBUST_BIERMAN_PREDICT _yafl_ada_rob_predict_wrapper
 YAFL_EKF_UPDATE_IMPL(yafl_ekf_adaptive_robust_bierman_update, \
                      yaflEKFAdaptiveRobustSt)
 
@@ -405,13 +405,13 @@ typedef struct _yaflUKFSigmaSt {
 
 /*---------------------------------------------------------------------------*/
 /* Computes sigma points weights */
-typedef yaflStatusEn (* yafkUKFSigmaGenWeigthsP)(yaflUKFBaseSt *);
+typedef yaflStatusEn (* yaflUKFSigmaGenWeigthsP)(yaflUKFBaseSt *);
 
 /* Generates sigma points */
 typedef yaflStatusEn (* yaflUKFSigmaGenSigmasP)(yaflUKFBaseSt *);
 
 typedef struct _yaflUKFSigmaMethodsSt {
-    yafkUKFSigmaGenWeigthsP   wf; /* Weight function                */
+    yaflUKFSigmaGenWeigthsP   wf; /* Weight function                */
     yaflUKFSigmaGenSigmasP  spgf; /* Sigma point generator function */
 } yaflUKFSigmaMethodsSt;
 
@@ -549,7 +549,7 @@ YAFL_UKF_UPDATE_IMPL(yafl_ukf_bierman_update, yaflUKFBaseSt)
 typedef struct {
     yaflUKFBaseSt base;
     yaflFloat chi2;
-} yaflUKFAdaptivedSt;
+} yaflUKFAdaptiveSt;
 
 /*---------------------------------------------------------------------------*/
 #define YAFL_UKF_ADAPTIVE_INITIALIZER(_p, _pm, _f, _xmf, _xrf, _h, _zmf,  \
@@ -560,12 +560,12 @@ typedef struct {
     .chi2 = _chi2                                                         \
 }
 /*
-A good value of chi2 for yaflUKFAdaptivedSt is:
+A good value of chi2 for yaflUKFAdaptiveSt is:
   scipy.stats.chi2.ppf(0.999, 1) == 10.827566170662733
 */
 /*---------------------------------------------------------------------------*/
-YAFL_UKF_PREDICT_WRAPPER(yafl_ukf_adaptive_bierman_predict, yaflUKFAdaptivedSt)
-YAFL_UKF_UPDATE_IMPL(yafl_ukf_adaptive_bierman_update, yaflUKFAdaptivedSt)
+YAFL_UKF_PREDICT_WRAPPER(yafl_ukf_adaptive_bierman_predict, yaflUKFAdaptiveSt)
+YAFL_UKF_UPDATE_IMPL(yafl_ukf_adaptive_bierman_update, yaflUKFAdaptiveSt)
 
 /*=============================================================================
                            Robust Bierman UKF
@@ -659,7 +659,7 @@ yaflStatusEn yafl_ukf_update(yaflUKFBaseSt * self, yaflFloat * z);
 typedef struct {
     yaflUKFSt base; /* Base type                   */
     yaflFloat chi2; /*Divergence test threshold (chi-squared criteria)*/
-} yaflUKFFullAdapiveSt;
+} yaflUKFFullAdaptiveSt;
 
 /*---------------------------------------------------------------------------*/
 #define YAFL_UKF_FULL_ADAPTIVE_INITIALIZER(_p, _pm, _f, _xmf, _xrf, _h,   \
@@ -673,7 +673,7 @@ typedef struct {
 
 /*---------------------------------------------------------------------------*/
 static inline \
-    yaflStatusEn yafl_ukf_adaptive_predict(yaflUKFFullAdapiveSt * self)
+    yaflStatusEn yafl_ukf_adaptive_predict(yaflUKFFullAdaptiveSt * self)
 {
     return yafl_ukf_predict((yaflUKFSt *)self);
 }

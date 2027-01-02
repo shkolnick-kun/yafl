@@ -1622,7 +1622,7 @@ yaflStatusEn yafl_ukf_adaptive_bierman_update_scalar(yaflKalmanBaseSt * self, ya
 
     YAFL_TRY(status, \
              _adaptive_correction(nx, &ac, 0, f, v, r, nu, 1.0, \
-                                  ((yaflUKFAdaptivedSt *)self)->chi2));
+                                  ((yaflUKFAdaptiveSt *)self)->chi2));
 
     YAFL_TRY(status, \
              _bierman_update_body(nx, _x, _up, _dp, f, v, r, _y[i], ac, 1.0, _ul));
@@ -1971,7 +1971,7 @@ yaflStatusEn yafl_ukf_adaptive_update(yaflUKFBaseSt * self, yaflFloat * z)
     /* Compute md, innovation, decorrelate measurements part 1*/
     YAFL_TRY(status, _ukf_compute_md(self, z, &delta));
 
-#   define _chi2 (((yaflUKFFullAdapiveSt *)self)->chi2)
+#   define _chi2 (((yaflUKFFullAdaptiveSt *)self)->chi2)
     if (delta > _chi2)
     {
         yaflInt nz;

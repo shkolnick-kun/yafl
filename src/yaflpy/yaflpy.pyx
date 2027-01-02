@@ -364,7 +364,7 @@ cdef extern from "yafl.c":
         yafl_ukf_bierman_update_scalar(yaflKalmanBaseSt * self, yaflInt i)
 
     #==========================================================================
-    ctypedef struct yaflUKFAdaptivedSt:
+    ctypedef struct yaflUKFAdaptiveSt:
         yaflUKFBaseSt base
         yaflFloat  chi2
 
@@ -404,7 +404,7 @@ cdef extern from "yafl.c":
     cdef yaflStatusEn yafl_ukf_update(yaflUKFBaseSt * self, yaflFloat * z)
 
     #==========================================================================
-    ctypedef struct yaflUKFFullAdapiveSt:
+    ctypedef struct yaflUKFFullAdaptiveSt:
         yaflUKFSt base
         yaflFloat chi2
 
@@ -2233,11 +2233,11 @@ ctypedef union yaflPyKalmanBaseUn:
     yaflEKFAdaptiveRobustSt ekf_ada_rob
 
     yaflUKFBaseSt           ukf
-    yaflUKFAdaptivedSt      ukf_adaptive
+    yaflUKFAdaptiveSt       ukf_adaptive
     yaflUKFRobustSt         ukf_robust
     yaflUKFAdaptiveRobustSt ukf_ada_rob
     yaflUKFSt               ukf_full
-    yaflUKFFullAdapiveSt    ukf_full_adaptive
+    yaflUKFFullAdaptiveSt   ukf_full_adaptive
 
 #------------------------------------------------------------------------------
 # Kalman filter C-structure with Python callback
