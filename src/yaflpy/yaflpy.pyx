@@ -2811,7 +2811,7 @@ cdef class yaflExtendedBase(yaflKalmanBase):
         self.c_self.base.ekf.Sd = &self.v_Sd[0]
 
         # We may need some memory for P and R updates
-        n = max(2 * dim_x * dim_x, (dim_x + dim_z) * dim_z)
+        n = max(2 * dim_x * dim_x + 1, (dim_x + dim_z) * dim_z)
         self._W  = np.zeros((n,), dtype=NP_DTYPE)
         self.v_W = self._W
         self.c_self.base.ekf.W = &self.v_W[0]
